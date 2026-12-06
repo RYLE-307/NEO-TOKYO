@@ -1,0 +1,32 @@
+name: Disposable Arch install
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - install.sh
+      - .github/workflows/arch-install.yml
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container: archlinux:base-devel
+    steps:
+      - name: Prepare disposable Arch user
+        run: |
+          pacman -Syu --noconfirm git sudo
+          useradd -m installer
+          printf 'installer ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/neo-ci
+          chmod 0440 /etc/sudoers.d/neo-ci
+      - uses: actions/checkout@v4
+      - name: Install and repeat as regular user
+        run: |
+          chown -R installer:installer "$GITHUB_WORKSPACE"
+          su - installer -s /bin/bash -c "cd '$GITHUB_WORKSPACE' && MAKEFLAGS=-j2 bash install.sh --profile=Balanced && MAKEFLAGS=-j2 bash install.sh --profile=Balanced"
+      - name: Verify installed files
+        run: |
+          test -f /home/installer/.config/hypr/hyprland.lua
+          test -f /home/installer/.config/hypr/hyprland/keybinds.lua
+          test -f /home/installer/.config/quickshell/neo-tokyo/shell.qml
+          test -x /home/installer/.config/neo-tokyo/bin/neoctl
+          command -v qs
+          pacman -Q hyprland illogical-impulse-quickshell-git
