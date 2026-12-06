@@ -166,6 +166,8 @@ install_configs() {
     run rsync -a "$src/$rel/" "$CONFIG/$rel/"
   done
   run install -m 0644 "$ROOT/config/hypr/execs.lua" "$CONFIG/hypr/hyprland/execs.lua"
+  run install -m 0644 "$ROOT/config/hypr/hyprlock.conf" "$CONFIG/hypr/hyprlock.conf"
+  run install -m 0644 "$ROOT/config/hypr/hypridle.conf" "$CONFIG/hypr/hypridle.conf"
   run install -m 0644 "$ROOT/config/hypr/keybinds.lua" "$CONFIG/hypr/hyprland/keybinds.lua"
   run install -m 0644 "$ROOT/config/hypr/rules.lua" "$CONFIG/hypr/hyprland/rules.lua"
   if [[ $PROFILE == Performance ]]; then

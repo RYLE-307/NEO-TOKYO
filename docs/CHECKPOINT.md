@@ -22,7 +22,7 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 | 16 | Widgets/notifications | Journal, Bento metrics, in-memory history | Persistence, calendar, tasks, media, editable placement |
 | 17 | Control center | Network/audio/power basics | Devices, Bluetooth, displays, DND, brightness |
 | 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
-| 19 | Hyprlock | Upstream default | Rainy Shinjuku theme and test |
+| 19 | Hyprlock | `config/hypr/hyprlock.conf`, original PNG and working hypridle lock command | Runtime lock/unlock and multi-monitor test |
 | 20 | SDDM | None | Tokyo Arrival opt-in and test |
 | 21 | GRUB/Plymouth | None | Tokyo Journey guarded opt-in and recovery |
 | 22 | Connection Hub | Local SSH/RDP/SFTP/VPN records, QML list | WinBox, VPN lifecycle, history UI, supported NodeDesk bridge |
