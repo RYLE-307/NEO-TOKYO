@@ -1,0 +1,61 @@
+import importlib.machinery
+import io
+import json
+import pathlib
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+MODULE = importlib.machinery.SourceFileLoader(
+    "neoctl", str(pathlib.Path(__file__).parents[1] / "bin" / "neoctl")
+).load_module()
+
+
+class NeoctlTests(unittest.TestCase):
+    def test_windows_and_minimize_restore(self):
+        client = {"address": "0xabc", "title": "Browser", "class": "firefox", "mapped": True,
+                  "workspace": {"id": 2, "name": "2"}}
+        with mock.patch.object(MODULE, "json_command", side_effect=lambda *args: [client] if args[1] == "clients" else {"id": 2}), \
+             mock.patch.object(MODULE, "command") as command:
+            output = io.StringIO()
+            with redirect_stdout(output):
+                MODULE.windows()
+            self.assertEqual(json.loads(output.getvalue())["windows"][0]["app"], "firefox")
+            MODULE.window_action("minimize", "0xabc")
+            command.assert_called_with("hyprctl", "dispatch", 'hl.dsp.window.move({ workspace = "special:neo-min", window = "address:0xabc", follow = false })')
+            MODULE.window_action("restore", "0xabc")
+            self.assertIn(mock.call("hyprctl", "dispatch", 'hl.dsp.window.move({ workspace = "2", window = "address:0xabc", follow = false })'), command.call_args_list)
+            with self.assertRaises(ValueError):
+                MODULE.window_action("close", "0xabc; rm -rf ~")
+
+    def test_profile_and_journal_are_local(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "CONFIG", pathlib.Path(temporary)), \
+             mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)), mock.patch.object(MODULE, "command"):
+            (pathlib.Path(temporary) / "profile-Performance.json").write_text('{"name":"Performance"}')
+            with redirect_stdout(io.StringIO()):
+                MODULE.profile("Performance")
+                MODULE.journal("Sakura entry")
+            self.assertEqual(MODULE.current_profile(), "Performance")
+            self.assertEqual(json.loads((pathlib.Path(temporary) / "journal.jsonl").read_text())["text"], "Sakura entry")
+            with self.assertRaises(ValueError):
+                MODULE.profile("../secrets")
+
+    def test_connections_do_not_store_credentials_or_run_shell(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)), \
+             mock.patch.object(MODULE.subprocess, "Popen") as launch:
+            output = io.StringIO()
+            with redirect_stdout(output):
+                MODULE.save_connection("ssh", "Lab", "admin@example.test", "Servers")
+            item = json.loads(output.getvalue())
+            self.assertEqual(MODULE.connections()[0]["target"], "admin@example.test")
+            with redirect_stdout(io.StringIO()):
+                MODULE.connection_action("open", item["id"])
+            launch.assert_called_with(["kitty", "-e", "ssh", "admin@example.test"], start_new_session=True)
+            self.assertTrue(MODULE.connections()[0]["lastUsed"])
+            with self.assertRaises(ValueError):
+                MODULE.save_connection("ssh", "Bad", "host;echo secret", "Servers")
+
+
+if __name__ == "__main__":
+    unittest.main()

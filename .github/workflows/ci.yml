@@ -17,15 +17,23 @@ jobs:
         run: |
           bash tests/dry-run.sh
           bash tests/idempotency.sh
+      - name: Bridge unit tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
   arch-smoke:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
       - name: Install prerequisites
-        run: pacman -Sy --noconfirm git sudo
+        run: pacman -Sy --noconfirm git sudo python qt6-declarative
       - uses: actions/checkout@v4
       - name: Dry-run under non-root Arch user
         run: |
           useradd -m tester
           chown -R tester:tester "$GITHUB_WORKSPACE"
           su - tester -s /bin/bash -c "cd '$GITHUB_WORKSPACE' && bash tests/dry-run.sh && bash tests/idempotency.sh"
+      - name: QML parser and Python tests
+        run: |
+          for file in config/quickshell/neo-tokyo/*.qml; do
+            /usr/lib/qt6/bin/qmlformat "$file" >/dev/null
+          done
+          python3 -m unittest discover -s tests -p 'test_*.py' -v

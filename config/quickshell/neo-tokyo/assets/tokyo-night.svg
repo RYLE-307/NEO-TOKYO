@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#10121d"/><stop offset=".56" stop-color="#1a1b32"/><stop offset="1" stop-color="#292443"/></linearGradient>
+    <radialGradient id="moon"><stop stop-color="#d7d9ff"/><stop offset=".78" stop-color="#99a6e7"/><stop offset="1" stop-color="#7485ca"/></radialGradient>
+    <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#bb9af7" stop-opacity=".32"/><stop offset="1" stop-color="#1a1b26" stop-opacity="0"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="17"/></filter>
+    <pattern id="grid" width="85" height="85" patternUnits="userSpaceOnUse"><path d="M85 0H0V85" fill="none" stroke="#7aa2f7" stroke-opacity=".08"/></pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#grid)"/>
+  <circle cx="1430" cy="265" r="145" fill="#bb9af7" opacity=".28" filter="url(#glow)"/>
+  <circle cx="1430" cy="265" r="104" fill="url(#moon)" opacity=".9"/>
+  <circle cx="1430" cy="265" r="106" fill="none" stroke="#c0caf5" stroke-opacity=".5" stroke-width="2"/>
+  <path d="M0 640Q380 555 760 640T1500 610T1920 650V1080H0Z" fill="url(#haze)"/>
+  <g fill="#13192a">
+    <path d="M0 700h86v-170h70v170h35V450h120v250h70V565h75v135h35V410h135v290h70V490h110v210h48V545h135v155h80V460h120v240h62V560h100v140h90V520h160v180h70V610h105v90h80V535h105v165h40v380H0Z"/>
+    <path d="M0 810h120V650h80v160h80V585h130v225h75V690h110v120h55V610h145v200h70V675h100v135h75V590h140v220h40V680h120v130h50V620h160v190h80V660h140v150h80V565h130v245h60v270H0Z" fill="#101522"/>
+  </g>
+  <g stroke="#7dcfff" stroke-opacity=".42" stroke-width="3" fill="none">
+    <path d="M265 485h32m-32 19h32m-32 19h32m-32 19h32"/>
+    <path d="M555 447h42m-42 21h42m-42 21h42m-42 21h42"/>
+    <path d="M1510 553h55m-55 22h55m-55 22h55"/>
+    <path d="M820 690h70m-70 20h70"/>
+  </g>
+  <g fill="#f7768e" opacity=".5">
+    <path d="M175 130q20 16 4 34q-14-17-4-34M350 235q-14 16 4 31q16-14-4-31M680 142q17 19-1 35q-12-18 1-35M1120 175q-18 14-2 34q16-15 2-34M1640 480q-17 16 0 31q14-18 0-31M1795 155q19 15 0 32q-14-18 0-32"/>
+  </g>
+  <g stroke="#bb9af7" stroke-opacity=".22" fill="none"><path d="M-30 320Q180 250 400 300T820 270" stroke-width="6"/><path d="M1690 0Q1760 180 1920 210" stroke-width="8"/></g>
+  <path d="M0 884Q480 828 960 870T1920 835V1080H0Z" fill="#111521" opacity=".9"/>
+  <path d="M0 913Q480 857 960 899T1920 864" fill="none" stroke="#7aa2f7" stroke-opacity=".25" stroke-width="3"/>
+  <text x="94" y="975" fill="#c0caf5" opacity=".37" font-family="sans-serif" font-size="43" font-weight="bold" letter-spacing="7">NEO//TOKYO</text>
+  <text x="98" y="1007" fill="#7dcfff" opacity=".45" font-family="sans-serif" font-size="14" letter-spacing="5">MIDNIGHT SAKURA · 未来の街</text>
+</svg>

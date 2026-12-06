@@ -1,0 +1,514 @@
+//@ pragma UseQApplication
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Services.Notifications
+import Quickshell.Services.SystemTray
+
+ShellRoot {
+    id: shell
+    readonly property string neoctl: Quickshell.env("HOME") + "/.config/neo-tokyo/bin/neoctl"
+    property var desktop: ({ workspace: 1, windows: [] })
+    property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
+    property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, profile: "Balanced" })
+    property var connections: []
+    property var history: []
+    property bool launcherOpen: false
+    property bool radialOpen: false
+    property bool controlsOpen: false
+    property bool notificationsOpen: false
+    property bool widgetsOpen: false
+    property bool overviewOpen: false
+    property bool editMode: false
+    property string page: "Connection Hub"
+
+    function run(args) { action.exec([neoctl].concat(args)) }
+    function refresh() {
+        if (!windowQuery.running) windowQuery.exec([neoctl, "windows"])
+        if (!statusQuery.running) statusQuery.exec([neoctl, "status"])
+        if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"])
+        if (!connectionQuery.running) connectionQuery.exec([neoctl, "connections"])
+    }
+    function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
+    function toggleRadial() { radialOpen = !radialOpen; launcherOpen = false }
+    function showPage(name) { page = name; controlsOpen = true }
+
+    Process { id: action; onExited: shell.refresh() }
+    Process {
+        id: windowQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.desktop = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: statusQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.status = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: resourceQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.resources = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: connectionQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.connections = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Timer { interval: 2000; running: true; repeat: true; onTriggered: shell.refresh() }
+    Component.onCompleted: refresh()
+
+    PanelWindow {
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusiveZone: 0
+        color: "#1a1b26"
+        WlrLayershell.namespace: "neo-tokyo:wallpaper"
+        WlrLayershell.layer: WlrLayer.Background
+        Image {
+            anchors.fill: parent
+            source: Quickshell.shellPath("assets/tokyo-night.svg")
+            fillMode: Image.PreserveAspectCrop
+            smooth: true
+        }
+    }
+
+    NotificationServer {
+        actionsSupported: true
+        bodySupported: true
+        persistenceSupported: true
+        onNotification: notification => {
+            notification.tracked = true
+            shell.history = [{summary: notification.summary, body: notification.body,
+                              app: notification.appName, at: new Date().toLocaleTimeString()}]
+                            .concat(shell.history).slice(0, 100)
+        }
+    }
+    IpcHandler {
+        target: "neo"
+        function launcher(): void { shell.toggleLauncher() }
+        function radial(): void { shell.toggleRadial() }
+        function controls(): void { shell.controlsOpen = !shell.controlsOpen }
+        function notifications(): void { shell.notificationsOpen = !shell.notificationsOpen }
+        function widgets(): void { shell.widgetsOpen = !shell.widgetsOpen }
+        function overview(): void { shell.overviewOpen = !shell.overviewOpen }
+        function vpn(): void { shell.showPage("Connection Hub") }
+        function theme(): void { shell.showPage("Theme Studio") }
+        function power(): void { shell.showPage("Power") }
+    }
+
+    // Three separate top layer surfaces; the empty area never intercepts input.
+    PanelWindow {
+        id: leftIsland
+        anchors { top: true; left: true }
+        margins { top: 12; left: 16 }
+        implicitWidth: leftRow.implicitWidth + 20
+        implicitHeight: 52
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:left"
+        mask: Region { item: leftCard }
+        Rectangle {
+            id: leftCard
+            anchors.fill: parent
+            color: "#e624283b"
+            border.color: "#7aa2f7"
+            border.width: 1
+            radius: 17
+            Row {
+                id: leftRow
+                anchors.centerIn: parent
+                spacing: 5
+                Pill { label: "NEO//TOKYO"; accent: "#bb9af7"; onActivated: shell.toggleLauncher() }
+                Repeater {
+                    model: 10
+                    Pill {
+                        required property int index
+                        label: String(index + 1)
+                        color: shell.desktop.workspace === index + 1 ? "#414868" : "#24283b"
+                        onActivated: Hyprland.dispatch(`hl.dsp.focus({workspace = ${index + 1}})`)
+                    }
+                }
+            }
+        }
+    }
+    PanelWindow {
+        id: clockIsland
+        anchors { top: true; left: true }
+        margins { top: 12; left: (clockIsland.screen.width - clockIsland.implicitWidth) / 2 }
+        implicitWidth: 180
+        implicitHeight: 52
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:clock"
+        mask: Region { item: clockCard }
+        Rectangle {
+            id: clockCard
+            anchors.fill: parent
+            radius: 17
+            color: "#e624283b"
+            border.color: "#7dcfff"
+            Text {
+                id: clockText
+                anchors.centerIn: parent
+                color: "#c0caf5"
+                font.pixelSize: 17
+                font.family: "JetBrainsMono Nerd Font"
+                text: Qt.formatDateTime(new Date(), "ddd hh:mm")
+                Timer { interval: 1000; running: true; repeat: true; onTriggered: clockText.text = Qt.formatDateTime(new Date(), "ddd hh:mm") }
+            }
+            MouseArea { anchors.fill: parent; onClicked: shell.showPage("Personal Dashboard") }
+        }
+    }
+    PanelWindow {
+        id: rightIsland
+        anchors { top: true; right: true }
+        margins { top: 12; right: 16 }
+        implicitWidth: rightRow.implicitWidth + 20
+        implicitHeight: 52
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:status"
+        mask: Region { item: rightCard }
+        Rectangle {
+            id: rightCard
+            anchors.fill: parent
+            radius: 17
+            color: "#e624283b"
+            border.color: "#bb9af7"
+            Row {
+                id: rightRow
+                anchors.centerIn: parent
+                spacing: 5
+                Repeater {
+                    model: SystemTray.items.values
+                    Pill {
+                        required property var modelData
+                        label: modelData.title ? modelData.title.slice(0, 8) : "●"
+                        onActivated: modelData.activate()
+                    }
+                }
+                Pill { label: "NET " + shell.status.wifi; onActivated: shell.showPage("Connection Hub") }
+                Pill { label: "VPN " + shell.status.vpn; onActivated: shell.showPage("Connection Hub") }
+                Pill { label: "VOL " + shell.status.volume; onActivated: shell.showPage("Connection Hub") }
+                Pill { label: "◉ " + shell.history.length; onActivated: shell.notificationsOpen = !shell.notificationsOpen }
+            }
+        }
+    }
+
+    PanelWindow {
+        id: dock
+        anchors { bottom: true; left: true }
+        margins { bottom: 14; left: (dock.screen.width - dock.implicitWidth) / 2 }
+        implicitWidth: Math.max(300, dockRow.implicitWidth + 24)
+        implicitHeight: 64
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:dock"
+        mask: Region { item: dockCard }
+        Rectangle {
+            id: dockCard
+            anchors.fill: parent
+            radius: 20
+            color: "#e624283b"
+            border.color: "#7aa2f7"
+            Row {
+                id: dockRow
+                anchors.centerIn: parent
+                spacing: 6
+                Pill { label: "⌕"; onActivated: shell.toggleLauncher() }
+                Pill { label: "◉"; onActivated: shell.toggleRadial() }
+                Pill { label: "✎"; onActivated: shell.widgetsOpen = !shell.widgetsOpen }
+                Repeater {
+                    model: shell.desktop.windows
+                    Pill {
+                        required property var modelData
+                        label: (modelData.minimized ? "▢ " : "● ") + modelData.app.slice(0, 15)
+                        accent: modelData.minimized ? "#565f89" : "#7dcfff"
+                        onActivated: shell.run(["window", modelData.minimized ? "restore" : "focus", modelData.address])
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton | Qt.MiddleButton
+                            onClicked: mouse => shell.run(["window", mouse.button === Qt.MiddleButton ? "close" : "minimize", modelData.address])
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    PanelWindow {
+        visible: shell.launcherOpen
+        anchors { top: true; left: true }
+        margins { top: 76; left: 16 }
+        implicitWidth: 480
+        implicitHeight: 590
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:launcher"
+        Rectangle {
+            anchors.fill: parent
+            radius: 22
+            color: "#f01a1b26"
+            border.color: "#7aa2f7"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 10
+                Text { text: "APPLICATION GALLERY"; color: "#7dcfff"; font.pixelSize: 18 }
+                TextField { id: search; Layout.fillWidth: true; placeholderText: "Search applications" }
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    GridView {
+                        cellWidth: 140
+                        cellHeight: 82
+                        model: DesktopEntries.applications.values.filter(a => a.name.toLowerCase().includes(search.text.toLowerCase()))
+                        delegate: Pill {
+                            required property var modelData
+                            width: 130
+                            label: modelData.name
+                            onActivated: { modelData.execute(); shell.launcherOpen = false }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    PanelWindow {
+        visible: shell.radialOpen
+        anchors { bottom: true; left: true }
+        margins { bottom: 88; left: (radial.screen.width - radial.implicitWidth) / 2 }
+        id: radial
+        implicitWidth: 390
+        implicitHeight: 210
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:radial"
+        Rectangle {
+            anchors.fill: parent
+            radius: 100
+            color: "#ef1a1b26"
+            border.color: "#bb9af7"
+            Column {
+                anchors.centerIn: parent
+                spacing: 10
+                Row { spacing: 8
+                    Pill { label: "Terminal"; onActivated: { DesktopEntries.heuristicLookup("kitty")?.execute(); shell.radialOpen = false } }
+                    Pill { label: "Files"; onActivated: { DesktopEntries.heuristicLookup("dolphin")?.execute(); shell.radialOpen = false } }
+                }
+                Row { spacing: 8
+                    Pill { label: "Browser"; onActivated: { DesktopEntries.heuristicLookup("firefox")?.execute(); shell.radialOpen = false } }
+                    Pill { label: "Controls"; onActivated: { shell.showPage("Connection Hub"); shell.radialOpen = false } }
+                }
+            }
+        }
+    }
+
+    PanelWindow {
+        id: controlWindow
+        visible: shell.controlsOpen
+        anchors { top: true; right: true }
+        margins { top: 76; right: 16 }
+        implicitWidth: 400
+        implicitHeight: 580
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:controls"
+        Rectangle {
+            anchors.fill: parent
+            radius: 22
+            color: "#f01a1b26"
+            border.color: "#bb9af7"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 8
+                Text { text: "CONTROL CENTER / " + shell.page; color: "#7dcfff"; font.pixelSize: 16 }
+                Flow { width: 360; spacing: 4
+                    Repeater {
+                        model: ["Connection Hub", "Theme Studio", "Resource Manager", "System Guardian", "Personal Dashboard", "Power"]
+                        Pill { required property var modelData; label: modelData.split(" ")[0]; onActivated: shell.page = modelData }
+                    }
+                }
+                Column {
+                    visible: shell.page === "Connection Hub"
+                    spacing: 6
+                    Text { text: "Wi-Fi: " + shell.status.wifi + "\nVPN: " + shell.status.vpn + "\nAudio: " + shell.status.volume + "\nBattery: " + shell.status.battery; color: "#c0caf5" }
+                    Row { spacing: 8
+                        Pill { label: "Wi-Fi on"; onActivated: networkAction.exec(["nmcli", "radio", "wifi", "on"]) }
+                        Pill { label: "Wi-Fi off"; onActivated: networkAction.exec(["nmcli", "radio", "wifi", "off"]) }
+                    }
+                    Row { spacing: 8
+                        Pill { label: "Vol −"; onActivated: networkAction.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]) }
+                        Pill { label: "Vol +"; onActivated: networkAction.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%+"]) }
+                    }
+                    TextField { id: connectionSearch; width: 350; placeholderText: "Find saved connections" }
+                    ListView {
+                        width: 350
+                        height: 120
+                        clip: true
+                        model: shell.connections.filter(c => c.name.toLowerCase().includes(connectionSearch.text.toLowerCase()) || c.group.toLowerCase().includes(connectionSearch.text.toLowerCase()))
+                        delegate: Row {
+                            required property var modelData
+                            spacing: 4
+                            Pill { label: (modelData.favorite ? "★ " : "") + modelData.name + " · " + modelData.kind; onActivated: shell.run(["connection", "open", modelData.id]) }
+                            Pill { label: "☆"; onActivated: shell.run(["connection", "favorite", modelData.id]) }
+                            Pill { label: "×"; onActivated: shell.run(["connection", "remove", modelData.id]) }
+                        }
+                    }
+                    Row { spacing: 4
+                        ComboBox { id: connectionKind; width: 100; model: ["ssh", "rdp", "sftp", "vpn", "winbox"] }
+                        TextField { id: connectionName; width: 110; placeholderText: "Name" }
+                        TextField { id: connectionTarget; width: 140; placeholderText: "Host or VPN ID" }
+                    }
+                    Row { spacing: 4
+                        TextField { id: connectionGroup; width: 160; placeholderText: "Group"; text: "General" }
+                        Pill { label: "Save connection"; onActivated: {
+                            shell.run(["connection-save", connectionKind.currentText, connectionName.text, connectionTarget.text, connectionGroup.text]);
+                            connectionName.text = ""; connectionTarget.text = ""
+                        } }
+                    }
+                }
+                Column {
+                    visible: shell.page === "Theme Studio"
+                    spacing: 8
+                    Text { text: "Tokyo Night / Midnight Sakura"; color: "#c0caf5" }
+                    Repeater { model: ["Beauty", "Balanced", "Performance"]
+                        Pill { required property var modelData; label: modelData; onActivated: shell.run(["profile", modelData]) }
+                    }
+                }
+                Column {
+                    visible: shell.page === "Resource Manager"
+                    spacing: 8
+                    Text { text: "Load: " + shell.resources.load.join(" / ") + "\nMemory: " + shell.resources.memoryUsedMiB + " / " + shell.resources.memoryTotalMiB + " MiB"; color: "#c0caf5" }
+                    Text { text: "Profile: " + shell.resources.profile; color: "#9ece6a" }
+                }
+                Column {
+                    visible: shell.page === "System Guardian"
+                    spacing: 8
+                    Text { text: "Session protection"; color: "#c0caf5" }
+                    Pill { label: "Lock session"; onActivated: networkAction.exec(["loginctl", "lock-session"]) }
+                    Pill { label: "Open system monitor"; onActivated: DesktopEntries.heuristicLookup("org.kde.plasma-systemmonitor")?.execute() }
+                }
+                Column {
+                    visible: shell.page === "Personal Dashboard"
+                    spacing: 8
+                    Text { text: Qt.formatDateTime(new Date(), "dddd, d MMMM yyyy") + "\nWorkspace " + shell.desktop.workspace + "  ·  " + shell.desktop.windows.length + " windows"; color: "#c0caf5" }
+                    Pill { label: "Open Sakura Journal"; onActivated: shell.widgetsOpen = true }
+                }
+                Column {
+                    visible: shell.page === "Power"
+                    spacing: 8
+                    Text { text: "Choose a session action"; color: "#c0caf5" }
+                    Pill { label: "Lock"; onActivated: networkAction.exec(["loginctl", "lock-session"]) }
+                    Pill { label: "Log out"; onActivated: Hyprland.dispatch('hl.dsp.exit()') }
+                    Pill { label: "Restart"; accent: "#f7768e"; onActivated: networkAction.exec(["systemctl", "reboot"]) }
+                    Pill { label: "Power off"; accent: "#f7768e"; onActivated: networkAction.exec(["systemctl", "poweroff"]) }
+                }
+                Item { Layout.fillHeight: true }
+                Pill { label: "Close"; onActivated: shell.controlsOpen = false }
+            }
+        }
+        Process { id: networkAction; onExited: shell.refresh() }
+    }
+
+    PanelWindow {
+        visible: shell.notificationsOpen
+        anchors { top: true; right: true }
+        margins { top: 76; right: 430 }
+        implicitWidth: 340
+        implicitHeight: 440
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:notifications"
+        Rectangle {
+            anchors.fill: parent
+            radius: 22
+            color: "#f01a1b26"
+            border.color: "#f7768e"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                Text { text: "NOTIFICATION HISTORY"; color: "#f7768e"; font.pixelSize: 16 }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    model: shell.history
+                    delegate: Text {
+                        required property var modelData
+                        width: parent.width
+                        text: modelData.at + "  " + modelData.app + "\n" + modelData.summary + "\n" + modelData.body
+                        color: "#c0caf5"
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Pill { label: "Close"; onActivated: shell.notificationsOpen = false }
+            }
+        }
+    }
+
+    PanelWindow {
+        id: overview
+        visible: shell.overviewOpen
+        anchors { top: true; left: true }
+        margins { top: (overview.screen.height - overview.implicitHeight) / 2; left: (overview.screen.width - overview.implicitWidth) / 2 }
+        implicitWidth: 560
+        implicitHeight: 420
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:overview"
+        Rectangle {
+            anchors.fill: parent
+            radius: 22
+            color: "#f01a1b26"
+            border.color: "#7aa2f7"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                Text { text: "WINDOWS / WORKSPACE " + shell.desktop.workspace; color: "#7dcfff"; font.pixelSize: 18 }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    model: shell.desktop.windows
+                    delegate: Pill {
+                        required property var modelData
+                        width: 520
+                        label: (modelData.minimized ? "▢ " : "● ") + modelData.title
+                        onActivated: { shell.run(["window", "focus", modelData.address]); shell.overviewOpen = false }
+                    }
+                }
+                Pill { label: "Close"; onActivated: shell.overviewOpen = false }
+            }
+        }
+    }
+
+    PanelWindow {
+        visible: shell.widgetsOpen
+        anchors { bottom: true; right: true }
+        margins { bottom: 90; right: 16 }
+        implicitWidth: 360
+        implicitHeight: 350
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:widgets"
+        Rectangle {
+            anchors.fill: parent
+            radius: 22
+            color: "#f01a1b26"
+            border.color: "#f7768e"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                Text { text: "SAKURA JOURNAL"; color: "#f7768e"; font.pixelSize: 16 }
+                TextArea { id: journalText; Layout.fillWidth: true; Layout.preferredHeight: 110; placeholderText: "Write a thought…"; wrapMode: TextEdit.Wrap }
+                Pill { label: "Save entry"; onActivated: { shell.run(["journal", journalText.text]); journalText.text = "" } }
+                Text { text: "NEO TOKYO BENTO"; color: "#7dcfff"; font.pixelSize: 16 }
+                Text { text: "Workspace " + shell.desktop.workspace + "   ·   " + shell.resources.memoryUsedMiB + " MiB used"; color: "#c0caf5" }
+                Row { spacing: 8
+                    Pill { label: shell.editMode ? "Done" : "Edit mode"; onActivated: shell.editMode = !shell.editMode }
+                    Pill { label: "Close"; onActivated: shell.widgetsOpen = false }
+                }
+            }
+        }
+    }
+}

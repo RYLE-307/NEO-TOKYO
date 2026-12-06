@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Small, argument-only bridge from the NEO//TOKYO shell to desktop services."""
+import json
+import os
+import pathlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import uuid
+from datetime import datetime
+from urllib.parse import quote
+
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", pathlib.Path.home() / ".local/state")) / "neo-tokyo"
+CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "neo-tokyo"
+ADDRESS = re.compile(r"^0x[0-9a-fA-F]+$")
+PROFILES = {"Beauty", "Balanced", "Performance"}
+CONNECTION_TYPES = {"ssh", "rdp", "sftp", "winbox", "vpn"}
+
+
+def command(*args):
+    result = subprocess.run(args, text=True, capture_output=True, check=False, timeout=8)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"{args[0]} failed")
+    return result.stdout.strip()
+
+
+def json_command(*args):
+    return json.loads(command(*args))
+
+
+def emit(value):
+    print(json.dumps(value, ensure_ascii=False))
+
+
+def clients():
+    return json_command("hyprctl", "clients", "-j")
+
+
+def windows():
+    active = json_command("hyprctl", "activeworkspace", "-j").get("id", 1)
+    emit({"workspace": active, "windows": [
+        {"address": c["address"], "title": c.get("title") or c.get("class") or "Window",
+         "app": c.get("class") or "app", "workspace": c.get("workspace", {}).get("id"),
+         "minimized": c.get("workspace", {}).get("name") == "special:neo-min"}
+        for c in clients() if c.get("mapped") and c.get("address")
+    ]})
+
+
+def window_action(action, address):
+    if not ADDRESS.fullmatch(address):
+        raise ValueError("Invalid window address")
+    target = next((c for c in clients() if c.get("address") == address), None)
+    if target is None:
+        raise ValueError("Window no longer exists")
+    selector = f"address:{address}"
+    if action == "minimize":
+        command("hyprctl", "dispatch", f'hl.dsp.window.move({{ workspace = "special:neo-min", window = "{selector}", follow = false }})')
+    elif action == "restore":
+        workspace = json_command("hyprctl", "activeworkspace", "-j").get("id", 1)
+        command("hyprctl", "dispatch", f'hl.dsp.window.move({{ workspace = "{int(workspace)}", window = "{selector}", follow = false }})')
+        command("hyprctl", "dispatch", f'hl.dsp.focus({{ window = "{selector}" }})')
+    elif action == "focus":
+        if target.get("workspace", {}).get("name") == "special:neo-min":
+            window_action("restore", address)
+        else:
+            command("hyprctl", "dispatch", f'hl.dsp.focus({{ window = "{selector}" }})')
+    elif action == "close":
+        command("hyprctl", "dispatch", f'hl.dsp.window.close({{ window = "{selector}" }})')
+    else:
+        raise ValueError("Unknown window action")
+
+
+def status():
+    data = {"wifi": "unavailable", "vpn": "disconnected", "volume": "—", "battery": "—"}
+    if shutil.which("nmcli"):
+        try:
+            output = command("nmcli", "-t", "-f", "TYPE,STATE,NAME", "connection", "show", "--active")
+        except RuntimeError:
+            output = ""
+        for row in output.splitlines():
+            fields = row.split(":", 2)
+            if len(fields) == 3 and fields[0] == "wifi":
+                data["wifi"] = fields[2]
+            if len(fields) == 3 and fields[0] in ("vpn", "wireguard"):
+                data["vpn"] = fields[2]
+    if shutil.which("wpctl"):
+        try:
+            data["volume"] = command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+        except RuntimeError:
+            pass
+    supplies = pathlib.Path("/sys/class/power_supply")
+    if supplies.exists():
+        for battery in supplies.glob("BAT*/capacity"):
+            data["battery"] = battery.read_text().strip() + "%"
+            break
+    emit(data)
+
+
+def resources():
+    load = os.getloadavg()
+    memory = {}
+    with open("/proc/meminfo", encoding="utf-8") as source:
+        for line in source:
+            key, value = line.split(":", 1)
+            memory[key] = int(value.strip().split()[0])
+    total = memory["MemTotal"]
+    used = total - memory["MemAvailable"]
+    emit({"load": [round(x, 2) for x in load], "memoryUsedMiB": used // 1024,
+          "memoryTotalMiB": total // 1024, "profile": current_profile()})
+
+
+def current_profile():
+    try:
+        return json.loads((CONFIG / "profile.json").read_text(encoding="utf-8")).get("name", "Balanced")
+    except (OSError, ValueError):
+        return "Balanced"
+
+
+def profile(name):
+    if name not in PROFILES:
+        raise ValueError("Invalid profile")
+    source = CONFIG / f"profile-{name}.json"
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    # Profile effects use Hyprland's live options; no privileged power changes.
+    effects = {"Beauty": (1, 1), "Balanced": (1, 0), "Performance": (0, 0)}
+    animations, blur = effects[name]
+    command("hyprctl", "eval", "hl.config({ animations = { enabled = %s }, decoration = { blur = { enabled = %s } } })" %
+            ("true" if animations else "false", "true" if blur else "false"))
+    CONFIG.joinpath("profile.json").write_bytes(source.read_bytes())
+    emit({"profile": name})
+
+
+def journal(text):
+    text = text.strip()
+    if not text or len(text) > 4000:
+        raise ValueError("Journal entry must contain 1–4000 characters")
+    from datetime import datetime
+    path = STATE / "journal.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as output:
+        output.write(json.dumps({"at": datetime.now().astimezone().isoformat(), "text": text}, ensure_ascii=False) + "\n")
+    emit({"saved": True})
+
+
+def record_toggle():
+    pid_file = STATE / "recording.pid"
+    if pid_file.exists():
+        try:
+            pid = int(pid_file.read_text().strip())
+            if pathlib.Path(f"/proc/{pid}/comm").read_text().strip() == "wf-recorder":
+                os.kill(pid, signal.SIGINT)
+                emit({"recording": False})
+                return
+        except (OSError, ValueError):
+            pass
+        finally:
+            pid_file.unlink(missing_ok=True)
+    geometry = command("slurp")
+    if not geometry:
+        return
+    from datetime import datetime
+    videos = pathlib.Path.home() / "Videos"
+    videos.mkdir(parents=True, exist_ok=True)
+    target = videos / ("NEO-TOKYO-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".mp4")
+    process = subprocess.Popen(["wf-recorder", "-g", geometry, "-f", str(target)],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+    STATE.mkdir(parents=True, exist_ok=True)
+    pid_file.write_text(str(process.pid))
+    emit({"recording": True, "file": str(target)})
+
+
+def connection_file():
+    return STATE / "connections.json"
+
+
+def connections():
+    try:
+        value = json.loads(connection_file().read_text(encoding="utf-8"))
+        return value if isinstance(value, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def write_connections(items):
+    STATE.mkdir(parents=True, exist_ok=True)
+    path = connection_file()
+    temporary = path.with_suffix(".tmp")
+    descriptor = os.open(temporary, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        json.dump(items, output, ensure_ascii=False, indent=2)
+    os.replace(temporary, path)
+
+
+def save_connection(kind, name, target, group):
+    if kind not in CONNECTION_TYPES or not 1 <= len(name) <= 80 or not 1 <= len(group) <= 40:
+        raise ValueError("Invalid connection details")
+    if not re.fullmatch(r"[A-Za-z0-9._@:\[\]-]{1,253}", target):
+        raise ValueError("Invalid connection target")
+    items = connections()
+    item = {"id": uuid.uuid4().hex, "kind": kind, "name": name, "target": target,
+            "group": group, "favorite": False, "lastUsed": ""}
+    items.append(item)
+    write_connections(items)
+    emit(item)
+
+
+def connection_action(action, identifier):
+    if not re.fullmatch(r"[0-9a-f]{32}", identifier):
+        raise ValueError("Invalid connection ID")
+    items = connections()
+    item = next((entry for entry in items if entry.get("id") == identifier), None)
+    if item is None:
+        raise ValueError("Connection not found")
+    if action == "favorite":
+        item["favorite"] = not item.get("favorite", False)
+    elif action == "open":
+        kind, target = item["kind"], item["target"]
+        if kind == "ssh":
+            subprocess.Popen(["kitty", "-e", "ssh", target], start_new_session=True)
+        elif kind == "sftp":
+            subprocess.Popen(["dolphin", "sftp://" + quote(target, safe="@.:-[]")], start_new_session=True)
+        elif kind == "rdp":
+            subprocess.Popen(["remmina", "-c", "rdp://" + target], start_new_session=True)
+        elif kind == "winbox":
+            subprocess.Popen(["winbox", target], start_new_session=True)
+        elif kind == "vpn":
+            selector = "uuid" if re.fullmatch(r"[0-9a-fA-F-]{36}", target) else "id"
+            command("nmcli", "connection", "up", selector, target)
+        item["lastUsed"] = datetime.now().astimezone().isoformat()
+    elif action == "remove":
+        items.remove(item)
+    else:
+        raise ValueError("Unknown connection action")
+    write_connections(items)
+    emit({"done": True})
+
+
+def main(argv):
+    if len(argv) == 1 and argv[0] == "windows":
+        windows()
+    elif len(argv) == 1 and argv[0] == "status":
+        status()
+    elif len(argv) == 1 and argv[0] == "resources":
+        resources()
+    elif len(argv) == 3 and argv[0] == "window":
+        window_action(argv[1], argv[2])
+    elif len(argv) == 1 and argv[0] == "minimize-focused":
+        focused = json_command("hyprctl", "activewindow", "-j").get("address")
+        if focused:
+            window_action("minimize", focused)
+    elif len(argv) == 2 and argv[0] == "profile":
+        profile(argv[1])
+    elif len(argv) == 1 and argv[0] == "apply-profile":
+        profile(current_profile())
+    elif len(argv) == 1 and argv[0] == "toggle-performance":
+        profile("Balanced" if current_profile() == "Performance" else "Performance")
+    elif len(argv) == 1 and argv[0] == "record-toggle":
+        record_toggle()
+    elif len(argv) == 1 and argv[0] == "connections":
+        emit(connections())
+    elif len(argv) == 5 and argv[0] == "connection-save":
+        save_connection(*argv[1:])
+    elif len(argv) == 3 and argv[0] == "connection":
+        connection_action(argv[1], argv[2])
+    elif len(argv) == 2 and argv[0] == "journal":
+        journal(argv[1])
+    else:
+        raise ValueError("Usage: neoctl windows|status|resources|window ACTION ADDRESS|profile NAME|journal TEXT")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"neoctl: {error}", file=sys.stderr)
+        sys.exit(1)

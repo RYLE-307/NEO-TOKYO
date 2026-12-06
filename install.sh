@@ -89,11 +89,19 @@ restore() {
   done <"$dir/manifest"
   log "Config rollback complete: $id (packages were not removed)"
 }
+rollback_on_error() {
+  local exit_code=$?
+  trap - ERR
+  log 'Installation failed; restoring backed-up configs'
+  restore "$BACKUP_ID"
+  exit "$exit_code"
+}
 install_dependencies() {
   local -a packages=(base-devel git rsync hyprland hyprlock hypridle hyprsunset xorg-xwayland
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk kitty dolphin fuzzel firefox
-    pipewire wireplumber pipewire-pulse networkmanager polkit-kde-agent
-    qt6-wayland qt6-5compat qt6-imageformats qt6-multimedia qt6-positioning
+    pipewire wireplumber pipewire-pulse networkmanager polkit-kde-agent python btop
+    telegram-desktop remmina wf-recorder
+    qt6-wayland qt6-5compat qt6-imageformats qt6-svg qt6-multimedia qt6-positioning
     qt6-quicktimeline qt6-sensors qt6-tools qt6-translations qt6-virtualkeyboard
     kirigami kdialog syntax-highlighting wl-clipboard cliphist grim slurp
     brightnessctl playerctl pamixer pavucontrol noto-fonts noto-fonts-cjk
@@ -159,7 +167,7 @@ install_configs() {
   done
   run install -m 0644 "$ROOT/config/hypr/execs.lua" "$CONFIG/hypr/hyprland/execs.lua"
   run install -m 0644 "$ROOT/config/hypr/keybinds.lua" "$CONFIG/hypr/hyprland/keybinds.lua"
-  run install -m 0644 "$ROOT/config/hypr/rules.lua" "$CONFIG/hypr/custom/rules.lua"
+  run install -m 0644 "$ROOT/config/hypr/rules.lua" "$CONFIG/hypr/hyprland/rules.lua"
   if [[ $PROFILE == Performance ]]; then
     run install -m 0644 "$ROOT/config/hypr/general-Performance.lua" "$CONFIG/hypr/custom/general.lua"
   else
@@ -169,6 +177,13 @@ install_configs() {
   run mkdir -p "$CONFIG/neo-tokyo"
   run install -m 0644 "$ROOT/config/neo-tokyo/palette.json" "$CONFIG/neo-tokyo/palette.json"
   run install -m 0644 "$ROOT/config/neo-tokyo/profile-$PROFILE.json" "$CONFIG/neo-tokyo/profile.json"
+  run mkdir -p "$CONFIG/quickshell/neo-tokyo" "$CONFIG/neo-tokyo/bin"
+  run rsync -a "$ROOT/config/quickshell/neo-tokyo/" "$CONFIG/quickshell/neo-tokyo/"
+  run install -m 0755 "$ROOT/bin/neoctl" "$CONFIG/neo-tokyo/bin/neoctl"
+  local profile
+  for profile in Beauty Balanced Performance; do
+    run install -m 0644 "$ROOT/config/neo-tokyo/profile-$profile.json" "$CONFIG/neo-tokyo/profile-$profile.json"
+  done
 }
 main() {
   preflight
@@ -194,7 +209,10 @@ main() {
   fetch_upstream
   install_dependencies
   check_hyprland
+  BACKUP_ID=$id
+  trap rollback_on_error ERR
   install_configs
+  trap - ERR
   log "Installed. Backup ID: $id"
   log 'Log out and select Hyprland. Review docs/RECOVERY.md before reboot.'
 }

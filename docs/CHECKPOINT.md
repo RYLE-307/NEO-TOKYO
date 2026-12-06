@@ -1,0 +1,47 @@
+# Checkpoint: NEO//TOKYO is not complete
+
+This matrix is implementation evidence, not design approval. The clean Arch installation, Quickshell runtime, and physical GPU checks have **not** run. The later user decision overrides older workspace assignment: apps start manually, windows float by default, and workspaces 1–10 are generic.
+
+| # | Stage | Evidence now | Work still required |
+|---|---|---|---|
+| 01 | Architecture | `docs/SPECIFICATION.md` | Detailed acceptance and validation |
+| 02 | Separate clean Arch | User prerequisite | User's dedicated disk |
+| 03 | GPU inventory | None | Physical hardware check |
+| 04 | Network/packages | `install.sh` preflight | Resolve complete package graph on clean Arch |
+| 05 | Backup/recovery | Config backup and failure trap | Injected failure and full rollback tests |
+| 06 | Pinned end-4 | Commit in `install.sh` | Full integration check |
+| 07 | Hyprland Lua | `config/hypr/*.lua` | Runtime dispatcher validation |
+| 08 | Quickshell | `config/quickshell/neo-tokyo/` | QML parse and real session |
+| 09 | Tokyo Night | Palette JSON and QML colors | Central tokens and contrast QA |
+| 10 | Floating/manual launch | `rules.lua`, autostart | Real window behavior check |
+| 11 | Ten generic spaces | Lua loop, QML buttons | Multi-monitor checks |
+| 12 | 26 hotkeys | `keybinds.lua` follows original table | Key-by-key and RDP passthrough test |
+| 13 | Three islands | Separate `PanelWindow`s | Runtime, responsive layout |
+| 14 | Dock/minimize | QML dock, `neoctl window` | Runtime; pinning, menu, auto-hide |
+| 15 | Gallery/radial | QML app list and quick actions | Categories, favorites, cursor placement, keyboard nav |
+| 16 | Widgets/notifications | Journal, Bento metrics, in-memory history | Persistence, calendar, tasks, media, editable placement |
+| 17 | Control center | Network/audio/power basics | Devices, Bluetooth, displays, DND, brightness |
+| 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
+| 19 | Hyprlock | Upstream default | Rainy Shinjuku theme and test |
+| 20 | SDDM | None | Tokyo Arrival opt-in and test |
+| 21 | GRUB/Plymouth | None | Tokyo Journey guarded opt-in and recovery |
+| 22 | Connection Hub | Local SSH/RDP/SFTP/VPN records, QML list | WinBox, VPN lifecycle, history UI, supported NodeDesk bridge |
+| 23 | Theme Studio | Profile effects | Preview, import/export, app adapters, undo |
+| 24 | Resource Manager | Load/RAM | CPU/GPU/temp/disk/network/process metrics, adaptive updates |
+| 25 | System Guardian | Lock/monitor | Snapshots, updates, disk/systemd health, recovery UI |
+| 26 | Dashboard | Date/workspace/window count | Calendar, tasks, reminders, search, export |
+| 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
+| 28 | Update/idempotency/rollback | Repeat dry-run, config backup | Actual repeated install and full recovery |
+| 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/dry-run in Arch WSL | QML CI, clean install, UI integration, physical GPU |
+| 30 | Release acceptance | No release claim | Complete and verify stages 01–29 |
+
+## Next actions
+
+1. Make the installer a clean Arch transaction: resolve pinned AUR packages, services, all config backups, and automatic recovery from injected failures. Test in disposable Arch.
+2. Run QML syntax CI and a real Quickshell session; fix imports, APIs, layer placement and all click/keyboard flows.
+3. Finish the dock, launcher, widgets, full control center and five modules to the functions in `docs/SPECIFICATION.md` and the original design discussion.
+4. Add and test Hyprlock, SDDM, app themes and original sound assets. Keep SDDM and boot modifications opt-in.
+5. Add GRUB/Plymouth only with explicit disk/EFI guard and recovery. Never touch Windows EFI or format disks.
+6. Run full clean Arch installation; then user-assisted physical GPU and visual acceptance. llvmpipe is not performance evidence.
+
+Checks run: ShellCheck, shfmt, Bash syntax, Lua `loadfile`, Python bridge unit tests, regular-user Arch WSL dry-run and repeat plan. These do not show that the installer can install a complete desktop or that QML starts.
