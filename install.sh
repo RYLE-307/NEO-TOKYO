@@ -143,7 +143,7 @@ fetch_upstream() {
   if [[ ! -d $dir/.git ]]; then run git clone "$UPSTREAM_URL" "$dir"; fi
   run git -C "$dir" fetch origin "$UPSTREAM_COMMIT"
   run git -C "$dir" checkout --detach "$UPSTREAM_COMMIT"
-  if ((! DRY)); then
+  if ((DRY == 0)); then
     head=$(git -C "$dir" rev-parse HEAD)
     [[ $head == "$UPSTREAM_COMMIT" ]] || fail 'Pinned upstream commit mismatch'
     git -C "$dir" submodule update --init --recursive
