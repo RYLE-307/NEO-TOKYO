@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Prepare disposable Arch user
         run: |
-          pacman -Syu --noconfirm git sudo
+          pacman -Syu --noconfirm git sudo weston dbus
           useradd -m installer
           printf 'installer ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/neo-ci
           chmod 0440 /etc/sudoers.d/neo-ci
@@ -30,3 +30,6 @@ jobs:
           test -x /home/installer/.config/neo-tokyo/bin/neoctl
           command -v qs
           pacman -Q hyprland illogical-impulse-quickshell-git
+      - name: Start nested Hyprland and NEO Quickshell
+        run: |
+          su - installer -s /bin/bash -c "cd '$GITHUB_WORKSPACE' && bash tests/graphical-smoke.sh"
