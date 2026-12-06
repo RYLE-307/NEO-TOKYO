@@ -74,7 +74,7 @@ ShellRoot {
     }
     Timer { interval: 2000; running: true; repeat: true; onTriggered: shell.refresh() }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: shell.refreshGuardian() }
-    Component.onCompleted: { refresh(); refreshGuardian() }
+    Component.onCompleted: { refresh(); refreshGuardian(); notificationFile.reload() }
 
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
@@ -99,6 +99,21 @@ ShellRoot {
             shell.history = [{summary: notification.summary, body: notification.body,
                               app: notification.appName, at: new Date().toLocaleTimeString()}]
                             .concat(shell.history).slice(0, 100)
+            notificationFile.setText(JSON.stringify(shell.history))
+        }
+    }
+    FileView {
+        id: notificationFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/neo-tokyo/notifications.json"
+        onLoaded: {
+            try {
+                const saved = JSON.parse(notificationFile.text())
+                if (Array.isArray(saved)) shell.history = saved.slice(0, 100)
+            } catch (e) { console.warn("Invalid notification history:", e) }
+        }
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) notificationFile.setText("[]")
+            else console.warn("Notification history unavailable:", error)
         }
     }
     IpcHandler {
@@ -535,7 +550,10 @@ ShellRoot {
                         wrapMode: Text.Wrap
                     }
                 }
-                Pill { label: "Close"; onActivated: shell.notificationsOpen = false }
+                Row { spacing: 8
+                    Pill { label: "Clear history"; onActivated: { shell.history = []; notificationFile.setText("[]") } }
+                    Pill { label: "Close"; onActivated: shell.notificationsOpen = false }
+                }
             }
         }
     }

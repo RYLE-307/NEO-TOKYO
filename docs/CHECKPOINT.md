@@ -19,7 +19,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 13 | Three islands | Separate `PanelWindow`s | Runtime, responsive layout |
 | 14 | Dock/minimize | QML dock, `neoctl window`, persistent desktop-entry pins with backend unit test | Runtime; menu, auto-hide, pin/launch interaction |
 | 15 | Gallery/radial | QML app list, category and pinned favorites filter, quick actions, search Enter/arrow/Escape navigation | Runtime; cursor placement and keyboard interaction |
-| 16 | Widgets/notifications | Journal, Bento metrics, in-memory history | Persistence, calendar, tasks, media, editable placement |
+| 16 | Widgets/notifications | Journal, Bento metrics, notification history saved with Quickshell `FileView` | Runtime persistence check, calendar, tasks, media, editable placement |
 | 17 | Control center | Network/audio/power basics | Devices, Bluetooth, displays, DND, brightness |
 | 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
 | 19 | Hyprlock | `config/hypr/hyprlock.conf`, original PNG and working hypridle lock command | Runtime lock/unlock and multi-monitor test |
@@ -50,6 +50,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 - Config transaction now restores on nonzero exit, including INT/TERM exit paths. A temporary-fixture test injects a copy failure and TERM, checks restoration, completes a config installation, then checks manual rollback. This does not exercise packages, services, or a full installer process.
 - Added persistent dock pins (`neoctl pins` / `pin-toggle`) and gallery category/favorites controls, focus styling, and search keyboard actions. Pin IDs now match the pinned upstream Quickshell's extensionless desktop-entry IDs; the backend migrates earlier `.desktop` entries. Backend tests pass; QML interaction remains unverified.
 - Connection Hub can disconnect a saved VPN and records recent open/disconnect events without storing targets in the history. The UI shows recent events in a scrollable panel; backend tests pass, runtime remains unverified. The WinBox action still depends on a separately installed executable.
+- Notification history now writes up to 100 entries to the existing per-user state directory and reloads them after shell restart; the UI can clear it. QML formatting CI has not yet shown runtime persistence.
 - Available local Arch environment is an existing WSL distro without Hyprland or Quickshell. The installer was **not** run on the working PC. The disposable Arch CI job installed packages/configs twice and verified the files, Hyprland, and Quickshell. No graphical login, dedicated-disk install, or physical GPU evidence was obtained.
 
 Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, six Python bridge unit tests. [Disposable Arch CI run](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47707691673) completed the install and repeat steps; regular CI covers non-root Arch dry-run and QML formatting. Neither CI job starts a graphical shell. Stage 30 remains open.
