@@ -17,6 +17,7 @@ jobs:
         run: |
           bash tests/dry-run.sh
           bash tests/idempotency.sh
+          bash tests/rollback.sh
       - name: Bridge unit tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
   arch-smoke:

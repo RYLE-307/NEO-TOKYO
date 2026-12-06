@@ -16,6 +16,7 @@ ShellRoot {
     property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
     property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced" })
     property var connections: []
+    property var pins: []
     property var guardianData: ({ failedSystemUnits: [], failedUserUnits: [], updates: [], backups: [], diskFreeGiB: 0 })
     property var history: []
     property bool launcherOpen: false
@@ -33,6 +34,7 @@ ShellRoot {
         if (!statusQuery.running) statusQuery.exec([neoctl, "status"])
         if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"])
         if (!connectionQuery.running) connectionQuery.exec([neoctl, "connections"])
+        if (!pinQuery.running) pinQuery.exec([neoctl, "pins"])
     }
     function refreshGuardian() { if (!guardianQuery.running) guardianQuery.exec([neoctl, "guardian"]) }
     function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
@@ -55,6 +57,10 @@ ShellRoot {
     Process {
         id: connectionQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.connections = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: pinQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.pins = JSON.parse(text) } catch (e) { console.warn(e) } } }
     }
     Process {
         id: guardianQuery
@@ -225,6 +231,22 @@ ShellRoot {
                 Pill { label: "◉"; onActivated: shell.toggleRadial() }
                 Pill { label: "✎"; onActivated: shell.widgetsOpen = !shell.widgetsOpen }
                 Repeater {
+                    model: shell.pins
+                    Pill {
+                        id: pinnedApp
+                        required property string modelData
+                        readonly property var entry: DesktopEntries.byId(modelData)
+                        label: "★ " + (entry ? entry.name : modelData.replace(".desktop", ""))
+                        accent: "#bb9af7"
+                        onActivated: { if (entry) entry.execute() }
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton
+                            onClicked: shell.run(["pin-toggle", pinnedApp.modelData])
+                        }
+                    }
+                }
+                Repeater {
                     model: shell.desktop.windows
                     Pill {
                         required property var modelData
@@ -262,18 +284,31 @@ ShellRoot {
                 spacing: 10
                 Text { text: "APPLICATION GALLERY"; color: "#7dcfff"; font.pixelSize: 18 }
                 TextField { id: search; Layout.fillWidth: true; placeholderText: "Search applications" }
+                ComboBox { id: category; Layout.fillWidth: true; model: ["All", "Favorites", "AudioVideo", "Development", "Education", "Game", "Graphics", "Network", "Office", "Settings", "System", "Utility"] }
                 ScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     GridView {
                         cellWidth: 140
                         cellHeight: 82
-                        model: DesktopEntries.applications.values.filter(a => a.name.toLowerCase().includes(search.text.toLowerCase()))
-                        delegate: Pill {
+                        model: DesktopEntries.applications.values.filter(a =>
+                            a.name.toLowerCase().includes(search.text.toLowerCase()) &&
+                            (category.currentText === "All" ||
+                             (category.currentText === "Favorites" ? shell.pins.includes(a.id) : a.categories.includes(category.currentText))))
+                        delegate: Column {
+                            id: appTile
                             required property var modelData
-                            width: 130
-                            label: modelData.name
-                            onActivated: { modelData.execute(); shell.launcherOpen = false }
+                            spacing: 3
+                            Pill {
+                                width: 130
+                                label: appTile.modelData.name
+                                onActivated: { appTile.modelData.execute(); shell.launcherOpen = false }
+                            }
+                            Pill {
+                                width: 130
+                                label: shell.pins.includes(appTile.modelData.id) ? "★ Unpin" : "☆ Pin to dock"
+                                onActivated: shell.run(["pin-toggle", appTile.modelData.id])
+                            }
                         }
                     }
                 }

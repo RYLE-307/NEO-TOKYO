@@ -91,9 +91,11 @@ restore() {
 }
 rollback_on_error() {
   local exit_code=$?
-  trap - ERR
-  log 'Installation failed; restoring backed-up configs'
-  restore "$BACKUP_ID"
+  trap - EXIT
+  if [[ ${INSTALL_STARTED:-0} == 1 && ${INSTALL_COMMITTED:-0} == 0 ]]; then
+    log 'Installation interrupted; restoring backed-up configs'
+    restore "$BACKUP_ID" || log 'Automatic rollback failed; use docs/RECOVERY.md'
+  fi
   exit "$exit_code"
 }
 install_dependencies() {
@@ -165,6 +167,8 @@ install_configs() {
     run mkdir -p "$CONFIG/$rel"
     run rsync -a "$src/$rel/" "$CONFIG/$rel/"
   done
+  # The upstream custom keybind adds an extra action; keep the NEO set exclusive.
+  run rm -f -- "$CONFIG/hypr/custom/keybinds.lua"
   run install -m 0644 "$ROOT/config/hypr/execs.lua" "$CONFIG/hypr/hyprland/execs.lua"
   run install -m 0644 "$ROOT/config/hypr/hyprlock.conf" "$CONFIG/hypr/hyprlock.conf"
   run install -m 0644 "$ROOT/config/hypr/hypridle.conf" "$CONFIG/hypr/hypridle.conf"
@@ -212,10 +216,18 @@ main() {
   install_dependencies
   check_hyprland
   BACKUP_ID=$id
-  trap rollback_on_error ERR
+  : >"$MANIFEST"
+  INSTALL_STARTED=1
+  INSTALL_COMMITTED=0
+  trap rollback_on_error EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   install_configs
-  trap - ERR
+  INSTALL_COMMITTED=1
+  trap - EXIT INT TERM
   log "Installed. Backup ID: $id"
   log 'Log out and select Hyprland. Review docs/RECOVERY.md before reboot.'
 }
-main
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  main "$@"
+fi

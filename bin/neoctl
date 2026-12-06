@@ -18,6 +18,8 @@ CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".
 ADDRESS = re.compile(r"^0x[0-9a-fA-F]+$")
 PROFILES = {"Beauty", "Balanced", "Performance"}
 CONNECTION_TYPES = {"ssh", "rdp", "sftp", "winbox", "vpn"}
+DEFAULT_PINS = ["kitty.desktop", "org.kde.dolphin.desktop", "firefox.desktop"]
+DESKTOP_ID = re.compile(r"^[A-Za-z0-9._-]{1,160}\.desktop$")
 
 
 def command(*args):
@@ -229,6 +231,36 @@ def connection_file():
     return STATE / "connections.json"
 
 
+def pins():
+    try:
+        value = json.loads((STATE / "pins.json").read_text(encoding="utf-8"))
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, str) and DESKTOP_ID.fullmatch(item)][:40]
+    except (OSError, ValueError):
+        pass
+    return DEFAULT_PINS.copy()
+
+
+def toggle_pin(identifier):
+    if not DESKTOP_ID.fullmatch(identifier):
+        raise ValueError("Invalid desktop entry ID")
+    items = pins()
+    if identifier in items:
+        items.remove(identifier)
+    elif len(items) < 40:
+        items.append(identifier)
+    else:
+        raise ValueError("Dock is full")
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = STATE / "pins.json"
+    temporary = path.with_suffix(".tmp")
+    descriptor = os.open(temporary, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        json.dump(items, output)
+    os.replace(temporary, path)
+    emit(items)
+
+
 def connections():
     try:
         value = json.loads(connection_file().read_text(encoding="utf-8"))
@@ -318,6 +350,10 @@ def main(argv):
         record_toggle()
     elif len(argv) == 1 and argv[0] == "connections":
         emit(connections())
+    elif len(argv) == 1 and argv[0] == "pins":
+        emit(pins())
+    elif len(argv) == 2 and argv[0] == "pin-toggle":
+        toggle_pin(argv[1])
     elif len(argv) == 5 and argv[0] == "connection-save":
         save_connection(*argv[1:])
     elif len(argv) == 3 and argv[0] == "connection":

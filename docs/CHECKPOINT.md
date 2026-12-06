@@ -8,17 +8,17 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 | 02 | Separate clean Arch | User prerequisite | User's dedicated disk |
 | 03 | GPU inventory | None | Physical hardware check |
 | 04 | Network/packages | `install.sh` preflight | Resolve complete package graph on clean Arch |
-| 05 | Backup/recovery | Config backup and failure trap | Injected failure and full rollback tests |
+| 05 | Backup/recovery | Config backup; `tests/rollback.sh` checks injected copy failure, successful config install, manual restore | Package/service rollback and interrupted-process smoke on clean Arch |
 | 06 | Pinned end-4 | Commit in `install.sh` | Full integration check |
 | 07 | Hyprland Lua | `config/hypr/*.lua` | Runtime dispatcher validation |
 | 08 | Quickshell | `config/quickshell/neo-tokyo/` | QML parse and real session |
 | 09 | Tokyo Night | Palette JSON and QML colors | Central tokens and contrast QA |
 | 10 | Floating/manual launch | `rules.lua`, autostart | Real window behavior check |
 | 11 | Ten generic spaces | Lua loop, QML buttons | Multi-monitor checks |
-| 12 | 26 hotkeys | `keybinds.lua` follows original table | Key-by-key and RDP passthrough test |
+| 12 | 26 hotkeys | `keybinds.lua` follows original table; installer removes upstream extra custom bind | Key-by-key and RDP passthrough test |
 | 13 | Three islands | Separate `PanelWindow`s | Runtime, responsive layout |
-| 14 | Dock/minimize | QML dock, `neoctl window` | Runtime; pinning, menu, auto-hide |
-| 15 | Gallery/radial | QML app list and quick actions | Categories, favorites, cursor placement, keyboard nav |
+| 14 | Dock/minimize | QML dock, `neoctl window`, persistent desktop-entry pins with backend unit test | Runtime; menu, auto-hide, pin/launch interaction |
+| 15 | Gallery/radial | QML app list, category and pinned favorites filter, quick actions | Runtime; cursor placement, keyboard nav |
 | 16 | Widgets/notifications | Journal, Bento metrics, in-memory history | Persistence, calendar, tasks, media, editable placement |
 | 17 | Control center | Network/audio/power basics | Devices, Bluetooth, displays, DND, brightness |
 | 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
@@ -31,7 +31,7 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 | 25 | System Guardian | Disk space, failed units, pending updates, local config backup | Btrfs snapshots, update workflow, restore UI and recovery tests |
 | 26 | Dashboard | Date/workspace/window count | Calendar, tasks, reminders, search, export |
 | 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
-| 28 | Update/idempotency/rollback | Repeat dry-run, config backup | Actual repeated install and full recovery |
+| 28 | Update/idempotency/rollback | Repeat dry-run, config backup, injected failure/config rollback test | Actual repeated clean Arch install and full recovery |
 | 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/dry-run in Arch WSL | QML CI, clean install, UI integration, physical GPU |
 | 30 | Release acceptance | No release claim | Complete and verify stages 01–29 |
 
@@ -44,4 +44,11 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 5. Add GRUB/Plymouth only with explicit disk/EFI guard and recovery. Never touch Windows EFI or format disks.
 6. Run full clean Arch installation; then user-assisted physical GPU and visual acceptance. llvmpipe is not performance evidence.
 
-Checks run: ShellCheck, shfmt, Bash syntax, Lua `loadfile`, Python bridge unit tests, regular-user Arch WSL dry-run and repeat plan. These do not show that the installer can install a complete desktop or that QML starts.
+## 2026-12-07 continuation
+
+- Confirmed `main` at `6eb5a1d` before editing, and inspected the exact pinned end-4 tree. Its `hyprland.lua` loads an upstream custom keybind after the base set; installation now removes that extra binding. No runtime key test has run.
+- Config transaction now restores on nonzero exit, including INT/TERM exit paths. A temporary-fixture test injects a copy failure, checks restoration, completes a config installation, then checks manual rollback. This does not exercise packages, services, or a full interrupted process.
+- Added persistent dock pins (`neoctl pins` / `pin-toggle`) and gallery category/favorites controls. Backend tests pass; QML click behavior remains unverified.
+- Available Arch environment is an existing WSL distro without Hyprland or Quickshell, not a clean graphical install. The installer was **not** run on the working PC. No clean install, UI session, or physical GPU evidence was obtained.
+
+Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, five Python bridge unit tests. Existing CI also covers regular-user Arch dry-run and QML formatting, but not shell startup. Stage 30 remains open.
