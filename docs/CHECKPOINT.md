@@ -8,7 +8,7 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 | 02 | Separate clean Arch | User prerequisite | User's dedicated disk |
 | 03 | GPU inventory | None | Physical hardware check |
 | 04 | Network/packages | `install.sh` preflight | Resolve complete package graph on clean Arch |
-| 05 | Backup/recovery | Config backup; `tests/rollback.sh` checks injected copy failure, successful config install, manual restore | Package/service rollback and interrupted-process smoke on clean Arch |
+| 05 | Backup/recovery | Config backup; `tests/rollback.sh` checks injected copy failure, TERM, successful config install, manual restore | Package/service rollback and interrupted-process smoke on clean Arch |
 | 06 | Pinned end-4 | Commit in `install.sh` | Full integration check |
 | 07 | Hyprland Lua | `config/hypr/*.lua` | Runtime dispatcher validation |
 | 08 | Quickshell | `config/quickshell/neo-tokyo/` | QML parse and real session |
@@ -47,7 +47,7 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 ## 2026-12-07 continuation
 
 - Confirmed `main` at `6eb5a1d` before editing, and inspected the exact pinned end-4 tree. Its `hyprland.lua` loads an upstream custom keybind after the base set; installation now removes that extra binding. No runtime key test has run.
-- Config transaction now restores on nonzero exit, including INT/TERM exit paths. A temporary-fixture test injects a copy failure, checks restoration, completes a config installation, then checks manual rollback. This does not exercise packages, services, or a full interrupted process.
+- Config transaction now restores on nonzero exit, including INT/TERM exit paths. A temporary-fixture test injects a copy failure and TERM, checks restoration, completes a config installation, then checks manual rollback. This does not exercise packages, services, or a full installer process.
 - Added persistent dock pins (`neoctl pins` / `pin-toggle`) and gallery category/favorites controls. Backend tests pass; QML click behavior remains unverified.
 - Available Arch environment is an existing WSL distro without Hyprland or Quickshell, not a clean graphical install. The installer was **not** run on the working PC. No clean install, UI session, or physical GPU evidence was obtained.
 
