@@ -273,6 +273,7 @@ ShellRoot {
         exclusiveZone: 0
         color: "transparent"
         WlrLayershell.namespace: "neo-tokyo:launcher"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         Rectangle {
             anchors.fill: parent
             radius: 22
@@ -283,18 +284,35 @@ ShellRoot {
                 anchors.margins: 18
                 spacing: 10
                 Text { text: "APPLICATION GALLERY"; color: "#7dcfff"; font.pixelSize: 18 }
-                TextField { id: search; Layout.fillWidth: true; placeholderText: "Search applications" }
-                ComboBox { id: category; Layout.fillWidth: true; model: ["All", "Favorites", "AudioVideo", "Development", "Education", "Game", "Graphics", "Network", "Office", "Settings", "System", "Utility"] }
+                TextField {
+                    id: search
+                    Layout.fillWidth: true
+                    focus: shell.launcherOpen
+                    placeholderText: "Search applications"
+                    onTextChanged: appGrid.currentIndex = 0
+                    onAccepted: {
+                        if (appGrid.count > 0) {
+                            appGrid.model[appGrid.currentIndex].execute()
+                            shell.launcherOpen = false
+                        }
+                    }
+                    Keys.onEscapePressed: shell.launcherOpen = false
+                    Keys.onDownPressed: appGrid.currentIndex = Math.min(appGrid.count - 1, appGrid.currentIndex + 1)
+                    Keys.onUpPressed: appGrid.currentIndex = Math.max(0, appGrid.currentIndex - 1)
+                }
+                ComboBox { id: category; Layout.fillWidth: true; model: ["All", "Favorites", "AudioVideo", "Development", "Education", "Game", "Graphics", "Network", "Office", "Settings", "System", "Utility"]; onCurrentTextChanged: appGrid.currentIndex = 0 }
                 ScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     GridView {
+                        id: appGrid
                         cellWidth: 140
                         cellHeight: 82
+                        currentIndex: 0
                         model: DesktopEntries.applications.values.filter(a =>
                             a.name.toLowerCase().includes(search.text.toLowerCase()) &&
                             (category.currentText === "All" ||
-                             (category.currentText === "Favorites" ? shell.pins.includes(a.id) : a.categories.includes(category.currentText))))
+                             (category.currentText === "Favorites" ? shell.pins.includes(a.id) : a.categories.some(cat => cat === category.currentText))))
                         delegate: Column {
                             id: appTile
                             required property var modelData
@@ -302,6 +320,7 @@ ShellRoot {
                             Pill {
                                 width: 130
                                 label: appTile.modelData.name
+                                selected: appTile.GridView.isCurrentItem
                                 onActivated: { appTile.modelData.execute(); shell.launcherOpen = false }
                             }
                             Pill {
