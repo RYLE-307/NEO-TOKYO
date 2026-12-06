@@ -1,40 +1,13 @@
-# NEO-TOKYO
+# NEO//TOKYO
 
-**Разработка продолжается.** Собственный Quickshell и системный интерфейс добавлены, но полная установка на чистый Arch и графическая приёмка не выполнены. Перед установкой см. [матрицу 30 этапов](docs/CHECKPOINT.md).
-NEO-TOKYO
+NEO//TOKYO is a work in progress for a separately installed Arch Linux desktop: Hyprland Lua, pinned [end-4 / illogical-impulse](https://github.com/end-4/dots-hyprland) and a custom Quickshell interface. It starts with no work applications, floats windows by default, and uses ten generic workspaces. It does not configure NodeDesk, Windows EFI, disks, or credentials.
 
-# NEO//TOKYO v0.1.0-alpha
+**Do not install this revision on the working PC yet.** The installer has passed dry-run and lint checks, but has not completed an installation on clean Arch. The QML was parsed in CI, but has not run in a graphical session. The [30-stage checkpoint](docs/CHECKPOINT.md) records the exact remaining work.
 
-Экспериментальный рабочий стол для **чистого минимального Arch Linux на отдельном диске**. Основа: Hyprland с Lua-конфигурацией, end-4 / illogical-impulse и Quickshell. Alpha предназначена для первого теста на физическом ПК, но там ещё не проверена. Windows, NodeDesk, разделы и EFI установщик не меняет.
+## Current development build
 
-## Установка
+The repository now contains three independent top islands, a dock with window actions, Gallery and Orbit launchers, a floating control center, notification history in memory, Sakura Journal and Bento widgets, a Tokyo Night wallpaper, and an original Hyprlock theme. The five modules have initial controls and local data, but their full requirements remain open. Beauty/Balanced/Performance currently change Hyprland animation and blur settings only.
 
-Сначала установите Arch Linux самостоятельно и загрузитесь в него под обычным пользователем с `sudo`. Нужны сеть, `git` и синхронизированное время. **Не запускайте под root.** Репозиторий доступен публично.
+Install and recovery instructions for a **disposable clean Arch test environment** are in [INSTALLATION](docs/INSTALLATION.md) and [RECOVERY](docs/RECOVERY.md). The single entry point is `bash install.sh`; it does not change bootloaders or display managers.
 
-```bash
-git clone https://github.com/RYLE-307/NEO-TOKYO.git
-cd NEO-TOKYO
-bash install.sh --dry-run
-bash install.sh --profile=Balanced
-```
-
-Затем выйдите из сеанса и выберите Hyprland в уже установленном дисплейном менеджере либо запустите `start-hyprland` из TTY. Установщик не включает SDDM автоматически.
-
-## Что делает alpha
-
-- Проверяет Arch, обычного пользователя, `sudo`, инструменты и доступный `$HOME`.
-- Получает end-4 строго на commit `21733c3ca7f4edc20faafedea844dc96002c6f7f` и проверяет checkout.
-- Устанавливает системные пакеты через pacman. Quickshell собирает из закреплённого upstream PKGBUILD; AUR-зависимости разрешает `yay`, который собирается **не от root**. Перед продолжением установки разумно просмотреть PKGBUILD.
-- Сохраняет прежние `~/.config/hypr`, `quickshell`, `kitty` и `neo-tokyo`; пишет журнал и ID резервной копии в `~/.local/state/neo-tokyo`.
-- Копирует конфигурации end-4, затем накладывает Lua-правила NEO//TOKYO: пустой старт без приложений, плавающие окна, десять обычных пространств и основные клавиши.
-- Профиль Performance отключает размытие, тени и анимации в Hyprland. Beauty и Balanced пока используют одинаковые параметры; интерфейс переключения профилей ещё не реализован.
-
-## Статус
-
-Это bootstrap, а не готовая тема. Внешний вид end-4 остаётся базовым. Три верхних острова, нижний dock, пять собственных модулей, радиальный лаунчер и boot-темы находятся в roadmap. **GRUB/Plymouth/SDDM не устанавливаются и не меняются alpha-установщиком.** Полный список в [SPECIFICATION](docs/SPECIFICATION.md) и [ROADMAP](docs/ROADMAP.md).
-
-Последняя согласованная поправка из истории: никакого автозапуска набора рабочих программ, принудительного распределения приложений по workspace и обязательного tiling. Приложения открываются только вручную.
-
-Перед запуском на рабочем компьютере прочитайте [INSTALLATION](docs/INSTALLATION.md) и [RECOVERY](docs/RECOVERY.md). VM с `llvmpipe` загружала 4 vCPU почти полностью; её нельзя использовать для оценки плавности на физическом GPU.
-
-Проект не содержит код или настройки NodeDesk. Upstream end-4 распространяется по GPL-3.0; его исходники клонируются отдельно во время установки, в этот репозиторий не включены.
+The end-4 source is pinned to commit `21733c3ca7f4edc20faafedea844dc96002c6f7f` and fetched during install. Upstream is [GPL-3.0](https://github.com/end-4/dots-hyprland/blob/main/LICENSE); its code is not committed here. The original NEO//TOKYO SVG and PNG assets are in this repository.
