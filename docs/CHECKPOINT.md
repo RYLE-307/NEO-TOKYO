@@ -1,6 +1,6 @@
 # Checkpoint: NEO//TOKYO is not complete
 
-This matrix is implementation evidence, not design approval. The installer completed twice in a disposable Arch CI container, but a dedicated-disk Arch installation, graphical Quickshell/Hyprland runtime, and physical GPU checks have **not** run. The later user decision overrides older workspace assignment: apps start manually, windows float by default, and workspaces 1–10 are generic.
+This matrix is implementation evidence, not design approval. The installer completed twice in a disposable Arch CI container. A nested graphical smoke failed at startup, and a dedicated-disk Arch installation and physical GPU checks have **not** run. The later user decision overrides older workspace assignment: apps start manually, windows float by default, and workspaces 1–10 are generic.
 
 | # | Stage | Evidence now | Work still required |
 |---|---|---|---|
@@ -11,7 +11,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 05 | Backup/recovery | Config backup; `tests/rollback.sh` checks injected copy failure, TERM, successful config install, manual restore | Package/service rollback and interrupted-process smoke on clean Arch |
 | 06 | Pinned end-4 | Commit in `install.sh` | Full integration check |
 | 07 | Hyprland Lua | `config/hypr/*.lua` | Runtime dispatcher validation |
-| 08 | Quickshell | `config/quickshell/neo-tokyo/` | QML parse and real session |
+| 08 | Quickshell | `config/quickshell/neo-tokyo/`, QML CI parse | Diagnose failed nested graphical smoke; real session |
 | 09 | Tokyo Night | Palette JSON and QML colors | Central tokens and contrast QA |
 | 10 | Floating/manual launch | `rules.lua`, autostart | Real window behavior check |
 | 11 | Ten generic spaces | Lua loop, QML buttons | Multi-monitor checks |
@@ -32,7 +32,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 26 | Dashboard | Date/workspace/window count | Calendar, tasks, reminders, search, export |
 | 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
 | 28 | Update/idempotency/rollback | Repeat dry-run, config backup, injected failure/config rollback test, two installer runs in disposable Arch CI | Full recovery after package/service failures and dedicated-disk repeat |
-| 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/QML CI; two installer runs in Arch container | Graphical Hyprland/Quickshell integration and physical GPU |
+| 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/QML CI; two installer runs in Arch container; nested smoke attempted and failed | Diagnose CI startup, graphical integration and physical GPU |
 | 30 | Release acceptance | No release claim | Complete and verify stages 01–29 |
 
 ## Next actions
@@ -52,6 +52,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 - Connection Hub can disconnect a saved VPN and records recent open/disconnect events without storing targets in the history. The UI shows recent events in a scrollable panel; backend tests pass, runtime remains unverified. The WinBox action still depends on a separately installed executable.
 - Notification history now writes up to 100 entries to the existing per-user state directory and reloads them after shell restart; the UI can clear it. QML formatting CI has not yet shown runtime persistence.
 - Dock now has a saved auto-hide toggle, bottom-edge reveal region, and a window menu for focus, minimize/restore, close, and app pinning. Input, menu placement, and timing need a graphical session check.
+- [Nested graphical smoke #2](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47709180997) passed package installation and file verification but failed its Hyprland/Quickshell startup step. Public GitHub annotations show only exit code 1, so the exact cause remains unknown. The smoke script now emits Weston/Hyprland log excerpts as CI annotations on failure; rerun pending.
 - Available local Arch environment is an existing WSL distro without Hyprland or Quickshell. The installer was **not** run on the working PC. The disposable Arch CI job installed packages/configs twice and verified the files, Hyprland, and Quickshell. No graphical login, dedicated-disk install, or physical GPU evidence was obtained.
 
 Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, six Python bridge unit tests. [Disposable Arch CI run](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47707691673) completed the install and repeat steps; regular CI covers non-root Arch dry-run and QML formatting. Neither CI job starts a graphical shell. Stage 30 remains open.

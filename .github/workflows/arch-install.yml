@@ -5,6 +5,8 @@ on:
     paths:
       - install.sh
       - .github/workflows/arch-install.yml
+      - tests/graphical-smoke.sh
+      - config/quickshell/neo-tokyo/**
 jobs:
   install:
     runs-on: ubuntu-latest
