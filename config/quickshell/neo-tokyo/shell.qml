@@ -236,7 +236,7 @@ ShellRoot {
                         id: pinnedApp
                         required property string modelData
                         readonly property var entry: DesktopEntries.byId(modelData)
-                        label: "★ " + (entry ? entry.name : modelData.replace(".desktop", ""))
+                        label: "★ " + (entry ? entry.name : modelData)
                         accent: "#bb9af7"
                         onActivated: { if (entry) entry.execute() }
                         MouseArea {

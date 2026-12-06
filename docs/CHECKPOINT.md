@@ -48,7 +48,7 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 
 - Confirmed `main` at `6eb5a1d` before editing, and inspected the exact pinned end-4 tree. Its `hyprland.lua` loads an upstream custom keybind after the base set; installation now removes that extra binding. No runtime key test has run.
 - Config transaction now restores on nonzero exit, including INT/TERM exit paths. A temporary-fixture test injects a copy failure and TERM, checks restoration, completes a config installation, then checks manual rollback. This does not exercise packages, services, or a full installer process.
-- Added persistent dock pins (`neoctl pins` / `pin-toggle`) and gallery category/favorites controls, focus styling, and search keyboard actions. Backend tests pass; QML interaction remains unverified.
+- Added persistent dock pins (`neoctl pins` / `pin-toggle`) and gallery category/favorites controls, focus styling, and search keyboard actions. Pin IDs now match the pinned upstream Quickshell's extensionless desktop-entry IDs; the backend migrates earlier `.desktop` entries. Backend tests pass; QML interaction remains unverified.
 - Available Arch environment is an existing WSL distro without Hyprland or Quickshell, not a clean graphical install. The installer was **not** run on the working PC. No clean install, UI session, or physical GPU evidence was obtained.
 
 Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, five Python bridge unit tests. Existing CI also covers regular-user Arch dry-run and QML formatting, but not shell startup. Stage 30 remains open.

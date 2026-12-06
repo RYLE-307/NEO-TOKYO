@@ -18,8 +18,8 @@ CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".
 ADDRESS = re.compile(r"^0x[0-9a-fA-F]+$")
 PROFILES = {"Beauty", "Balanced", "Performance"}
 CONNECTION_TYPES = {"ssh", "rdp", "sftp", "winbox", "vpn"}
-DEFAULT_PINS = ["kitty.desktop", "org.kde.dolphin.desktop", "firefox.desktop"]
-DESKTOP_ID = re.compile(r"^[A-Za-z0-9._-]{1,160}\.desktop$")
+DEFAULT_PINS = ["kitty", "org.kde.dolphin", "firefox"]
+DESKTOP_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
 
 
 def command(*args):
@@ -235,7 +235,8 @@ def pins():
     try:
         value = json.loads((STATE / "pins.json").read_text(encoding="utf-8"))
         if isinstance(value, list):
-            return [item for item in value if isinstance(item, str) and DESKTOP_ID.fullmatch(item)][:40]
+            return [item.removesuffix(".desktop") for item in value
+                    if isinstance(item, str) and DESKTOP_ID.fullmatch(item)][:40]
     except (OSError, ValueError):
         pass
     return DEFAULT_PINS.copy()

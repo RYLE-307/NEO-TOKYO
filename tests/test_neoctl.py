@@ -17,15 +17,17 @@ MODULE = importlib.machinery.SourceFileLoader(
 class NeoctlTests(unittest.TestCase):
     def test_pins_persist_and_reject_invalid_entries(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)):
-            self.assertIn("firefox.desktop", MODULE.pins())
+            self.assertIn("firefox", MODULE.pins())
             with redirect_stdout(io.StringIO()):
-                MODULE.toggle_pin("firefox.desktop")
-                MODULE.toggle_pin("example.desktop")
-            self.assertNotIn("firefox.desktop", MODULE.pins())
-            self.assertIn("example.desktop", MODULE.pins())
+                MODULE.toggle_pin("firefox")
+                MODULE.toggle_pin("example")
+            self.assertNotIn("firefox", MODULE.pins())
+            self.assertIn("example", MODULE.pins())
             self.assertEqual((pathlib.Path(temporary) / "pins.json").stat().st_mode & 0o777, 0o600)
+            (pathlib.Path(temporary) / "pins.json").write_text('["legacy.desktop"]')
+            self.assertEqual(MODULE.pins(), ["legacy"])
             with self.assertRaises(ValueError):
-                MODULE.toggle_pin("../../secret.desktop")
+                MODULE.toggle_pin("../../secret")
 
     def test_windows_and_minimize_restore(self):
         client = {"address": "0xabc", "title": "Browser", "class": "firefox", "mapped": True,
