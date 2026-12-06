@@ -72,6 +72,21 @@ class NeoctlTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 MODULE.save_connection("ssh", "Bad", "host;echo secret", "Servers")
 
+    def test_vpn_lifecycle_records_name_without_target(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)), \
+             mock.patch.object(MODULE, "command") as command:
+            output = io.StringIO()
+            with redirect_stdout(output):
+                MODULE.save_connection("vpn", "Office", "private-vpn", "Work")
+            item = json.loads(output.getvalue())
+            with redirect_stdout(io.StringIO()):
+                MODULE.connection_action("open", item["id"])
+                MODULE.connection_action("disconnect", item["id"])
+            command.assert_called_with("nmcli", "connection", "down", "id", "private-vpn")
+            self.assertEqual([event["action"] for event in MODULE.connection_history()], ["disconnect", "open"])
+            self.assertNotIn("private-vpn", (pathlib.Path(temporary) / "connection-history.jsonl").read_text())
+            self.assertEqual((pathlib.Path(temporary) / "connection-history.jsonl").stat().st_mode & 0o777, 0o600)
+
     def test_guardian_backup_contains_only_desktop_configs(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary) / "state"), \
              mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(pathlib.Path(temporary) / "config")}):

@@ -231,6 +231,24 @@ def connection_file():
     return STATE / "connections.json"
 
 
+def connection_history():
+    try:
+        with (STATE / "connection-history.jsonl").open(encoding="utf-8") as source:
+            return [json.loads(line) for line in source if line.strip()][-100:][::-1]
+    except (OSError, ValueError):
+        return []
+
+
+def record_connection(item, action):
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = STATE / "connection-history.jsonl"
+    descriptor = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        output.write(json.dumps({"at": datetime.now().astimezone().isoformat(),
+                                 "name": item["name"], "kind": item["kind"], "action": action},
+                                ensure_ascii=False) + "\n")
+
+
 def pins():
     try:
         value = json.loads((STATE / "pins.json").read_text(encoding="utf-8"))
@@ -316,6 +334,12 @@ def connection_action(action, identifier):
             selector = "uuid" if re.fullmatch(r"[0-9a-fA-F-]{36}", target) else "id"
             command("nmcli", "connection", "up", selector, target)
         item["lastUsed"] = datetime.now().astimezone().isoformat()
+        record_connection(item, "open")
+    elif action == "disconnect" and item["kind"] == "vpn":
+        target = item["target"]
+        selector = "uuid" if re.fullmatch(r"[0-9a-fA-F-]{36}", target) else "id"
+        command("nmcli", "connection", "down", selector, target)
+        record_connection(item, "disconnect")
     elif action == "remove":
         items.remove(item)
     else:
@@ -351,6 +375,8 @@ def main(argv):
         record_toggle()
     elif len(argv) == 1 and argv[0] == "connections":
         emit(connections())
+    elif len(argv) == 1 and argv[0] == "connection-history":
+        emit(connection_history())
     elif len(argv) == 1 and argv[0] == "pins":
         emit(pins())
     elif len(argv) == 2 and argv[0] == "pin-toggle":

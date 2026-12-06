@@ -16,6 +16,7 @@ ShellRoot {
     property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
     property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced" })
     property var connections: []
+    property var connectionHistory: []
     property var pins: []
     property var guardianData: ({ failedSystemUnits: [], failedUserUnits: [], updates: [], backups: [], diskFreeGiB: 0 })
     property var history: []
@@ -34,6 +35,7 @@ ShellRoot {
         if (!statusQuery.running) statusQuery.exec([neoctl, "status"])
         if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"])
         if (!connectionQuery.running) connectionQuery.exec([neoctl, "connections"])
+        if (!connectionHistoryQuery.running) connectionHistoryQuery.exec([neoctl, "connection-history"])
         if (!pinQuery.running) pinQuery.exec([neoctl, "pins"])
     }
     function refreshGuardian() { if (!guardianQuery.running) guardianQuery.exec([neoctl, "guardian"]) }
@@ -57,6 +59,10 @@ ShellRoot {
     Process {
         id: connectionQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.connections = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: connectionHistoryQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.connectionHistory = JSON.parse(text) } catch (e) { console.warn(e) } } }
     }
     Process {
         id: pinQuery
@@ -391,9 +397,14 @@ ShellRoot {
                         Pill { required property var modelData; label: modelData.split(" ")[0]; onActivated: shell.page = modelData }
                     }
                 }
-                Column {
+                ScrollView {
                     visible: shell.page === "Connection Hub"
-                    spacing: 6
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    Column {
+                        width: 350
+                        spacing: 6
                     Text { text: "Wi-Fi: " + shell.status.wifi + "\nVPN: " + shell.status.vpn + "\nAudio: " + shell.status.volume + "\nBattery: " + shell.status.battery; color: "#c0caf5" }
                     Row { spacing: 8
                         Pill { label: "Wi-Fi on"; onActivated: networkAction.exec(["nmcli", "radio", "wifi", "on"]) }
@@ -412,7 +423,8 @@ ShellRoot {
                         delegate: Row {
                             required property var modelData
                             spacing: 4
-                            Pill { label: (modelData.favorite ? "★ " : "") + modelData.name + " · " + modelData.kind; onActivated: shell.run(["connection", "open", modelData.id]) }
+                            Pill { label: (modelData.favorite ? "★ " : "") + modelData.name.slice(0, 12) + " · " + modelData.kind; onActivated: shell.run(["connection", "open", modelData.id]) }
+                            Pill { visible: modelData.kind === "vpn"; label: "Disconnect"; onActivated: shell.run(["connection", "disconnect", modelData.id]) }
                             Pill { label: "☆"; onActivated: shell.run(["connection", "favorite", modelData.id]) }
                             Pill { label: "×"; onActivated: shell.run(["connection", "remove", modelData.id]) }
                         }
@@ -428,6 +440,21 @@ ShellRoot {
                             shell.run(["connection-save", connectionKind.currentText, connectionName.text, connectionTarget.text, connectionGroup.text]);
                             connectionName.text = ""; connectionTarget.text = ""
                         } }
+                    }
+                    Text { text: "RECENT CONNECTIONS"; color: "#7dcfff" }
+                    ListView {
+                        width: 350
+                        height: 65
+                        clip: true
+                        model: shell.connectionHistory
+                        delegate: Text {
+                            required property var modelData
+                            width: 350
+                            color: "#c0caf5"
+                            text: modelData.action + " · " + modelData.name + " · " + modelData.at.slice(0, 16)
+                            elide: Text.ElideRight
+                        }
+                    }
                     }
                 }
                 Column {
