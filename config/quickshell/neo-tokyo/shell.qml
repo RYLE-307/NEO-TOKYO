@@ -29,6 +29,8 @@ ShellRoot {
     property bool editMode: false
     property bool autoHideDock: false
     property bool dockRevealed: true
+    property var dockMenuWindow: null
+    readonly property var dockMenuEntry: dockMenuWindow ? DesktopEntries.heuristicLookup(dockMenuWindow.app) : null
     property string page: "Connection Hub"
 
     function run(args) { action.exec([neoctl].concat(args)) }
@@ -302,6 +304,7 @@ ShellRoot {
                 Repeater {
                     model: shell.desktop.windows
                     Pill {
+                        id: windowButton
                         required property var modelData
                         label: (modelData.minimized ? "▢ " : "● ") + modelData.app.slice(0, 15)
                         accent: modelData.minimized ? "#565f89" : "#7dcfff"
@@ -309,7 +312,11 @@ ShellRoot {
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.RightButton | Qt.MiddleButton
-                            onClicked: mouse => shell.run(["window", mouse.button === Qt.MiddleButton ? "close" : "minimize", modelData.address])
+                            onClicked: mouse => {
+                                if (mouse.button === Qt.MiddleButton)
+                                    shell.run(["window", "minimize", windowButton.modelData.address])
+                                else shell.dockMenuWindow = windowButton.modelData
+                            }
                         }
                     }
                 }
@@ -330,6 +337,49 @@ ShellRoot {
             hoverEnabled: true
             onEntered: { shell.dockRevealed = true; hideDock.stop() }
             onExited: { if (shell.autoHideDock) hideDock.restart() }
+        }
+    }
+    PanelWindow {
+        id: dockMenu
+        visible: shell.dockMenuWindow !== null
+        anchors { bottom: true; left: true }
+        margins { bottom: 88; left: (dockMenu.screen.width - dockMenu.implicitWidth) / 2 }
+        implicitWidth: 350
+        implicitHeight: 140
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:dock-menu"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        Rectangle {
+            anchors.fill: parent
+            focus: shell.dockMenuWindow !== null
+            Keys.onEscapePressed: shell.dockMenuWindow = null
+            radius: 16
+            color: "#f024283b"
+            border.color: "#7aa2f7"
+            Column {
+                anchors.centerIn: parent
+                spacing: 7
+                Text {
+                    width: 320
+                    text: shell.dockMenuWindow ? shell.dockMenuWindow.title : ""
+                    color: "#c0caf5"
+                    elide: Text.ElideRight
+                }
+                Row { spacing: 5
+                    Pill { label: "Focus"; onActivated: { shell.run(["window", "focus", shell.dockMenuWindow.address]); shell.dockMenuWindow = null } }
+                    Pill { label: shell.dockMenuWindow && shell.dockMenuWindow.minimized ? "Restore" : "Minimize"; onActivated: { shell.run(["window", shell.dockMenuWindow.minimized ? "restore" : "minimize", shell.dockMenuWindow.address]); shell.dockMenuWindow = null } }
+                    Pill { label: "Close"; onActivated: { shell.run(["window", "close", shell.dockMenuWindow.address]); shell.dockMenuWindow = null } }
+                }
+                Row { spacing: 5
+                    Pill {
+                        visible: shell.dockMenuEntry !== null
+                        label: shell.dockMenuEntry && shell.pins.includes(shell.dockMenuEntry.id) ? "Unpin app" : "Pin app"
+                        onActivated: { if (shell.dockMenuEntry) shell.run(["pin-toggle", shell.dockMenuEntry.id]); shell.dockMenuWindow = null }
+                    }
+                    Pill { label: "Dismiss"; onActivated: shell.dockMenuWindow = null }
+                }
+            }
         }
     }
 
