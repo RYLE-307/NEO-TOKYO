@@ -1,13 +1,13 @@
 # Checkpoint: NEO//TOKYO is not complete
 
-This matrix is implementation evidence, not design approval. The clean Arch installation, Quickshell runtime, and physical GPU checks have **not** run. The later user decision overrides older workspace assignment: apps start manually, windows float by default, and workspaces 1–10 are generic.
+This matrix is implementation evidence, not design approval. The installer completed twice in a disposable Arch CI container, but a dedicated-disk Arch installation, graphical Quickshell/Hyprland runtime, and physical GPU checks have **not** run. The later user decision overrides older workspace assignment: apps start manually, windows float by default, and workspaces 1–10 are generic.
 
 | # | Stage | Evidence now | Work still required |
 |---|---|---|---|
 | 01 | Architecture | `docs/SPECIFICATION.md` | Detailed acceptance and validation |
 | 02 | Separate clean Arch | User prerequisite | User's dedicated disk |
 | 03 | GPU inventory | None | Physical hardware check |
-| 04 | Network/packages | `install.sh` preflight | Resolve complete package graph on clean Arch |
+| 04 | Network/packages | Disposable Arch CI installed pinned upstream/AUR packages and verified Hyprland/Quickshell packages | Dedicated-disk hardware/network check |
 | 05 | Backup/recovery | Config backup; `tests/rollback.sh` checks injected copy failure, TERM, successful config install, manual restore | Package/service rollback and interrupted-process smoke on clean Arch |
 | 06 | Pinned end-4 | Commit in `install.sh` | Full integration check |
 | 07 | Hyprland Lua | `config/hypr/*.lua` | Runtime dispatcher validation |
@@ -31,18 +31,18 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 | 25 | System Guardian | Disk space, failed units, pending updates, local config backup | Btrfs snapshots, update workflow, restore UI and recovery tests |
 | 26 | Dashboard | Date/workspace/window count | Calendar, tasks, reminders, search, export |
 | 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
-| 28 | Update/idempotency/rollback | Repeat dry-run, config backup, injected failure/config rollback test | Actual repeated clean Arch install and full recovery |
-| 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/dry-run in Arch WSL | QML CI, clean install, UI integration, physical GPU |
+| 28 | Update/idempotency/rollback | Repeat dry-run, config backup, injected failure/config rollback test, two installer runs in disposable Arch CI | Full recovery after package/service failures and dedicated-disk repeat |
+| 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/QML CI; two installer runs in Arch container | Graphical Hyprland/Quickshell integration and physical GPU |
 | 30 | Release acceptance | No release claim | Complete and verify stages 01–29 |
 
 ## Next actions
 
-1. Make the installer a clean Arch transaction: resolve pinned AUR packages, services, all config backups, and automatic recovery from injected failures. Test in disposable Arch.
-2. Run QML syntax CI and a real Quickshell session; fix imports, APIs, layer placement and all click/keyboard flows.
+1. Extend installer recovery to package/service failures and test a graphical Arch login on a separate disk or disposable VM.
+2. Run a real Quickshell session; fix imports, APIs, layer placement and all click/keyboard flows.
 3. Finish the dock, launcher, widgets, full control center and five modules to the functions in `docs/SPECIFICATION.md` and the original design discussion.
 4. Add and test Hyprlock, SDDM, app themes and original sound assets. Keep SDDM and boot modifications opt-in.
 5. Add GRUB/Plymouth only with explicit disk/EFI guard and recovery. Never touch Windows EFI or format disks.
-6. Run full clean Arch installation; then user-assisted physical GPU and visual acceptance. llvmpipe is not performance evidence.
+6. Run dedicated-disk Arch installation; then user-assisted physical GPU and visual acceptance. llvmpipe is not performance evidence.
 
 ## 2026-12-07 continuation
 
@@ -50,6 +50,6 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 - Config transaction now restores on nonzero exit, including INT/TERM exit paths. A temporary-fixture test injects a copy failure and TERM, checks restoration, completes a config installation, then checks manual rollback. This does not exercise packages, services, or a full installer process.
 - Added persistent dock pins (`neoctl pins` / `pin-toggle`) and gallery category/favorites controls, focus styling, and search keyboard actions. Pin IDs now match the pinned upstream Quickshell's extensionless desktop-entry IDs; the backend migrates earlier `.desktop` entries. Backend tests pass; QML interaction remains unverified.
 - Connection Hub can disconnect a saved VPN and records recent open/disconnect events without storing targets in the history. The UI shows recent events in a scrollable panel; backend tests pass, runtime remains unverified. The WinBox action still depends on a separately installed executable.
-- Available Arch environment is an existing WSL distro without Hyprland or Quickshell, not a clean graphical install. The installer was **not** run on the working PC. No clean install, UI session, or physical GPU evidence was obtained.
+- Available local Arch environment is an existing WSL distro without Hyprland or Quickshell. The installer was **not** run on the working PC. The disposable Arch CI job installed packages/configs twice and verified the files, Hyprland, and Quickshell. No graphical login, dedicated-disk install, or physical GPU evidence was obtained.
 
-Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, five Python bridge unit tests. Existing CI also covers regular-user Arch dry-run and QML formatting, but not shell startup. Stage 30 remains open.
+Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, six Python bridge unit tests. [Disposable Arch CI run](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47707691673) completed the install and repeat steps; regular CI covers non-root Arch dry-run and QML formatting. Neither CI job starts a graphical shell. Stage 30 remains open.
