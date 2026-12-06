@@ -27,6 +27,8 @@ ShellRoot {
     property bool widgetsOpen: false
     property bool overviewOpen: false
     property bool editMode: false
+    property bool autoHideDock: false
+    property bool dockRevealed: true
     property string page: "Connection Hub"
 
     function run(args) { action.exec([neoctl].concat(args)) }
@@ -42,6 +44,13 @@ ShellRoot {
     function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
     function toggleRadial() { radialOpen = !radialOpen; launcherOpen = false }
     function showPage(name) { page = name; controlsOpen = true }
+    function toggleDockAutoHide() {
+        autoHideDock = !autoHideDock
+        dockRevealed = true
+        dockFile.setText(JSON.stringify({autoHide: autoHideDock}))
+        if (autoHideDock) hideDock.restart()
+        else hideDock.stop()
+    }
 
     Process { id: action; onExited: { shell.refresh(); shell.refreshGuardian() } }
     Process {
@@ -74,7 +83,7 @@ ShellRoot {
     }
     Timer { interval: 2000; running: true; repeat: true; onTriggered: shell.refresh() }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: shell.refreshGuardian() }
-    Component.onCompleted: { refresh(); refreshGuardian(); notificationFile.reload() }
+    Component.onCompleted: { refresh(); refreshGuardian(); notificationFile.reload(); dockFile.reload() }
 
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
@@ -115,6 +124,20 @@ ShellRoot {
             if (error === FileViewError.FileNotFound) notificationFile.setText("[]")
             else console.warn("Notification history unavailable:", error)
         }
+    }
+    FileView {
+        id: dockFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/neo-tokyo/dock.json"
+        onLoaded: {
+            try { shell.autoHideDock = JSON.parse(dockFile.text()).autoHide === true }
+            catch (e) { console.warn("Invalid dock settings:", e) }
+            if (shell.autoHideDock) hideDock.restart()
+        }
+    }
+    Timer {
+        id: hideDock
+        interval: 900
+        onTriggered: { if (shell.autoHideDock && !dockHover.hovered) shell.dockRevealed = false }
     }
     IpcHandler {
         target: "neo"
@@ -230,6 +253,7 @@ ShellRoot {
 
     PanelWindow {
         id: dock
+        visible: !shell.autoHideDock || shell.dockRevealed
         anchors { bottom: true; left: true }
         margins { bottom: 14; left: (dock.screen.width - dock.implicitWidth) / 2 }
         implicitWidth: Math.max(300, dockRow.implicitWidth + 24)
@@ -244,6 +268,13 @@ ShellRoot {
             radius: 20
             color: "#e624283b"
             border.color: "#7aa2f7"
+            HoverHandler {
+                id: dockHover
+                onHoveredChanged: {
+                    if (hovered) { shell.dockRevealed = true; hideDock.stop() }
+                    else if (shell.autoHideDock) hideDock.restart()
+                }
+            }
             Row {
                 id: dockRow
                 anchors.centerIn: parent
@@ -251,6 +282,7 @@ ShellRoot {
                 Pill { label: "⌕"; onActivated: shell.toggleLauncher() }
                 Pill { label: "◉"; onActivated: shell.toggleRadial() }
                 Pill { label: "✎"; onActivated: shell.widgetsOpen = !shell.widgetsOpen }
+                Pill { label: shell.autoHideDock ? "Keep visible" : "Auto-hide"; onActivated: shell.toggleDockAutoHide() }
                 Repeater {
                     model: shell.pins
                     Pill {
@@ -282,6 +314,22 @@ ShellRoot {
                     }
                 }
             }
+        }
+    }
+    PanelWindow {
+        visible: shell.autoHideDock
+        anchors { bottom: true; left: true }
+        margins { left: (screen.width - implicitWidth) / 2 }
+        implicitWidth: 240
+        implicitHeight: 4
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:dock-reveal"
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            onEntered: { shell.dockRevealed = true; hideDock.stop() }
+            onExited: { if (shell.autoHideDock) hideDock.restart() }
         }
     }
 
