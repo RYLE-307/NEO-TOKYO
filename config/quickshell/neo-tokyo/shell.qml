@@ -14,8 +14,9 @@ ShellRoot {
     readonly property string neoctl: Quickshell.env("HOME") + "/.config/neo-tokyo/bin/neoctl"
     property var desktop: ({ workspace: 1, windows: [] })
     property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
-    property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, profile: "Balanced" })
+    property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced" })
     property var connections: []
+    property var guardianData: ({ failedSystemUnits: [], failedUserUnits: [], updates: [], backups: [], diskFreeGiB: 0 })
     property var history: []
     property bool launcherOpen: false
     property bool radialOpen: false
@@ -33,11 +34,12 @@ ShellRoot {
         if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"])
         if (!connectionQuery.running) connectionQuery.exec([neoctl, "connections"])
     }
+    function refreshGuardian() { if (!guardianQuery.running) guardianQuery.exec([neoctl, "guardian"]) }
     function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
     function toggleRadial() { radialOpen = !radialOpen; launcherOpen = false }
     function showPage(name) { page = name; controlsOpen = true }
 
-    Process { id: action; onExited: shell.refresh() }
+    Process { id: action; onExited: { shell.refresh(); shell.refreshGuardian() } }
     Process {
         id: windowQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.desktop = JSON.parse(text) } catch (e) { console.warn(e) } } }
@@ -54,8 +56,13 @@ ShellRoot {
         id: connectionQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.connections = JSON.parse(text) } catch (e) { console.warn(e) } } }
     }
+    Process {
+        id: guardianQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.guardianData = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
     Timer { interval: 2000; running: true; repeat: true; onTriggered: shell.refresh() }
-    Component.onCompleted: refresh()
+    Timer { interval: 30000; running: true; repeat: true; onTriggered: shell.refreshGuardian() }
+    Component.onCompleted: { refresh(); refreshGuardian() }
 
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
@@ -381,12 +388,17 @@ ShellRoot {
                     visible: shell.page === "Resource Manager"
                     spacing: 8
                     Text { text: "Load: " + shell.resources.load.join(" / ") + "\nMemory: " + shell.resources.memoryUsedMiB + " / " + shell.resources.memoryTotalMiB + " MiB"; color: "#c0caf5" }
+                    Text { text: "Disk free: " + shell.resources.diskFreeGiB + " GiB\nTemperature: " + (shell.resources.temperaturesC.length ? shell.resources.temperaturesC.join(" / ") + " °C" : "unavailable"); color: "#c0caf5" }
                     Text { text: "Profile: " + shell.resources.profile; color: "#9ece6a" }
+                    Repeater { model: shell.resources.topProcesses
+                        Text { required property var modelData; text: modelData.name + "  CPU " + modelData.cpu + "%  RAM " + modelData.memory + "%"; color: "#c0caf5" }
+                    }
                 }
                 Column {
                     visible: shell.page === "System Guardian"
                     spacing: 8
-                    Text { text: "Session protection"; color: "#c0caf5" }
+                    Text { text: "Disk free: " + shell.guardianData.diskFreeGiB + " GiB\nAvailable updates: " + shell.guardianData.updates.length + "\nFailed system units: " + shell.guardianData.failedSystemUnits.length + "\nFailed user units: " + shell.guardianData.failedUserUnits.length + "\nLocal backups: " + shell.guardianData.backups.length; color: "#c0caf5" }
+                    Pill { label: "Back up desktop configs"; onActivated: shell.run(["guardian-backup"]) }
                     Pill { label: "Lock session"; onActivated: networkAction.exec(["loginctl", "lock-session"]) }
                     Pill { label: "Open system monitor"; onActivated: DesktopEntries.heuristicLookup("org.kde.plasma-systemmonitor")?.execute() }
                 }

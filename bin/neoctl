@@ -8,6 +8,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import uuid
 from datetime import datetime
 from urllib.parse import quote
@@ -107,8 +108,59 @@ def resources():
             memory[key] = int(value.strip().split()[0])
     total = memory["MemTotal"]
     used = total - memory["MemAvailable"]
+    disk = shutil.disk_usage(pathlib.Path.home())
+    processes = []
+    if shutil.which("ps"):
+        try:
+            for line in command("ps", "-eo", "comm,%cpu,%mem", "--sort=-%cpu", "--no-headers").splitlines()[:5]:
+                parts = line.split()
+                if len(parts) == 3:
+                    processes.append({"name": parts[0], "cpu": parts[1], "memory": parts[2]})
+        except RuntimeError:
+            pass
+    temperatures = []
+    for sensor in pathlib.Path("/sys/class/thermal").glob("thermal_zone*/temp"):
+        try:
+            value = int(sensor.read_text().strip()) / 1000
+            if -20 < value < 150:
+                temperatures.append(round(value, 1))
+        except (OSError, ValueError):
+            pass
     emit({"load": [round(x, 2) for x in load], "memoryUsedMiB": used // 1024,
-          "memoryTotalMiB": total // 1024, "profile": current_profile()})
+          "memoryTotalMiB": total // 1024, "diskFreeGiB": round(disk.free / (1024 ** 3), 1),
+          "temperaturesC": temperatures, "topProcesses": processes, "profile": current_profile()})
+
+
+def guardian():
+    data = {"failedSystemUnits": [], "failedUserUnits": [], "updates": [], "backups": [],
+            "diskFreeGiB": round(shutil.disk_usage(pathlib.Path.home()).free / (1024 ** 3), 1)}
+    for field, args in (("failedSystemUnits", ("systemctl", "--failed", "--no-legend", "--plain")),
+                        ("failedUserUnits", ("systemctl", "--user", "--failed", "--no-legend", "--plain")),
+                        ("updates", ("pacman", "-Qu"))):
+        if shutil.which(args[0]):
+            try:
+                data[field] = command(*args).splitlines()[:30]
+            except RuntimeError:
+                pass
+    backup_dir = STATE / "guardian-backups"
+    if backup_dir.exists():
+        data["backups"] = [path.name for path in sorted(backup_dir.glob("*.tar.gz"), reverse=True)[:20]]
+    emit(data)
+
+
+def guardian_backup():
+    root = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config"))
+    sources = [root / name for name in ("hypr", "quickshell", "kitty", "neo-tokyo") if (root / name).exists()]
+    if not sources:
+        raise ValueError("No desktop configs to back up")
+    backup_dir = STATE / "guardian-backups"
+    backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    target = backup_dir / (datetime.now().strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:8] + ".tar.gz")
+    descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(descriptor, "wb") as output, tarfile.open(fileobj=output, mode="w:gz") as archive:
+        for source in sources:
+            archive.add(source, arcname=source.name, recursive=True)
+    emit({"backup": str(target)})
 
 
 def current_profile():
@@ -246,6 +298,10 @@ def main(argv):
         status()
     elif len(argv) == 1 and argv[0] == "resources":
         resources()
+    elif len(argv) == 1 and argv[0] == "guardian":
+        guardian()
+    elif len(argv) == 1 and argv[0] == "guardian-backup":
+        guardian_backup()
     elif len(argv) == 3 and argv[0] == "window":
         window_action(argv[1], argv[2])
     elif len(argv) == 1 and argv[0] == "minimize-focused":

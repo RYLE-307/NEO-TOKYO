@@ -2,6 +2,8 @@ import importlib.machinery
 import io
 import json
 import pathlib
+import os
+import tarfile
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -55,6 +57,23 @@ class NeoctlTests(unittest.TestCase):
             self.assertTrue(MODULE.connections()[0]["lastUsed"])
             with self.assertRaises(ValueError):
                 MODULE.save_connection("ssh", "Bad", "host;echo secret", "Servers")
+
+    def test_guardian_backup_contains_only_desktop_configs(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary) / "state"), \
+             mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(pathlib.Path(temporary) / "config")}):
+            config = pathlib.Path(temporary) / "config"
+            (config / "hypr").mkdir(parents=True)
+            (config / "hypr" / "hyprland.lua").write_text("return true")
+            (config / "unrelated").mkdir()
+            (config / "unrelated" / "secret").write_text("not in backup")
+            output = io.StringIO()
+            with redirect_stdout(output):
+                MODULE.guardian_backup()
+            path = pathlib.Path(json.loads(output.getvalue())["backup"])
+            with tarfile.open(path) as archive:
+                self.assertIn("hypr/hyprland.lua", archive.getnames())
+                self.assertNotIn("unrelated/secret", archive.getnames())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
 
 if __name__ == "__main__":

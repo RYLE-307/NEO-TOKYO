@@ -27,8 +27,8 @@ This matrix is implementation evidence, not design approval. The clean Arch inst
 | 21 | GRUB/Plymouth | None | Tokyo Journey guarded opt-in and recovery |
 | 22 | Connection Hub | Local SSH/RDP/SFTP/VPN records, QML list | WinBox, VPN lifecycle, history UI, supported NodeDesk bridge |
 | 23 | Theme Studio | Profile effects | Preview, import/export, app adapters, undo |
-| 24 | Resource Manager | Load/RAM | CPU/GPU/temp/disk/network/process metrics, adaptive updates |
-| 25 | System Guardian | Lock/monitor | Snapshots, updates, disk/systemd health, recovery UI |
+| 24 | Resource Manager | Load/RAM/disk/temperatures/top processes in `neoctl` and QML | GPU/network metrics, shell-specific usage, adaptive updates |
+| 25 | System Guardian | Disk space, failed units, pending updates, local config backup | Btrfs snapshots, update workflow, restore UI and recovery tests |
 | 26 | Dashboard | Date/workspace/window count | Calendar, tasks, reminders, search, export |
 | 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
 | 28 | Update/idempotency/rollback | Repeat dry-run, config backup | Actual repeated install and full recovery |
