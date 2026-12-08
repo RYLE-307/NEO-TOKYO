@@ -20,7 +20,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 14 | Dock/minimize | QML dock, `neoctl window`, persistent pins, saved auto-hide/reveal, window context menu | Runtime pin/launch, menu, minimize/restore and edge reveal interaction |
 | 15 | Gallery/radial | QML app list, category and pinned favorites filter, quick actions, search Enter/arrow/Escape navigation | Runtime; cursor placement and keyboard interaction |
 | 16 | Widgets/notifications | Journal, Bento metrics, saved notification history, timed popup, playerctl media status/actions, dashboard tasks/calendar | Runtime notification/media interaction, editable placement |
-| 17 | Control center | Network/audio/power basics and saved Do Not Disturb toggle | Devices, Bluetooth, displays, brightness and runtime control check |
+| 17 | Control center | Network/audio/power basics, brightness read and controls, saved Do Not Disturb toggle | Devices, Bluetooth, displays and runtime control check |
 | 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
 | 19 | Hyprlock | `config/hypr/hyprlock.conf`, original PNG and working hypridle lock command | Runtime lock/unlock and multi-monitor test |
 | 20 | SDDM | None | Tokyo Arrival opt-in and test |

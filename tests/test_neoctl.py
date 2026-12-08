@@ -15,6 +15,15 @@ MODULE = importlib.machinery.SourceFileLoader(
 
 
 class NeoctlTests(unittest.TestCase):
+    def test_status_reads_backlight_percentage(self):
+        outputs = {("nmcli", "-t", "-f", "TYPE,STATE,NAME", "connection", "show", "--active"): "",
+                   ("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"): "Volume: 0.50",
+                   ("brightnessctl", "-m"): "intel_backlight,backlight,500,1000,50%"}
+        with mock.patch.object(MODULE.shutil, "which", return_value="/usr/bin/tool"), \
+             mock.patch.object(MODULE, "command", side_effect=lambda *args: outputs[args]), redirect_stdout(io.StringIO()) as output:
+            MODULE.status()
+            self.assertEqual(json.loads(output.getvalue())["brightness"], "50%")
+
     def test_media_status_and_actions_use_playerctl_arguments(self):
         outputs = {("playerctl", "status"): "Playing", ("playerctl", "metadata", "title"): "Track", ("playerctl", "metadata", "artist"): "Artist"}
         with mock.patch.object(MODULE.shutil, "which", return_value="/usr/bin/playerctl"), \

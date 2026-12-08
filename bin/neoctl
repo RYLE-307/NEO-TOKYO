@@ -79,7 +79,7 @@ def window_action(action, address):
 
 
 def status():
-    data = {"wifi": "unavailable", "vpn": "disconnected", "volume": "—", "battery": "—"}
+    data = {"wifi": "unavailable", "vpn": "disconnected", "volume": "—", "battery": "—", "brightness": "—"}
     if shutil.which("nmcli"):
         try:
             output = command("nmcli", "-t", "-f", "TYPE,STATE,NAME", "connection", "show", "--active")
@@ -94,6 +94,13 @@ def status():
     if shutil.which("wpctl"):
         try:
             data["volume"] = command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+        except RuntimeError:
+            pass
+    if shutil.which("brightnessctl"):
+        try:
+            percent = command("brightnessctl", "-m").split(",")[-1].strip()
+            if re.fullmatch(r"[0-9]{1,3}%", percent):
+                data["brightness"] = percent
         except RuntimeError:
             pass
     supplies = pathlib.Path("/sys/class/power_supply")

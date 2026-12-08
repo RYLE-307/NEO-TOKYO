@@ -13,7 +13,7 @@ ShellRoot {
     id: shell
     readonly property string neoctl: Quickshell.env("HOME") + "/.config/neo-tokyo/bin/neoctl"
     property var desktop: ({ workspace: 1, windows: [] })
-    property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
+    property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—", brightness: "—" })
     property var mediaInfo: ({ available: false, status: "", title: "", artist: "" })
     property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced", gpu: {card: null, busyPercent: null, vramUsedMiB: null, vramTotalMiB: null}, network: [] })
     property var connections: []
@@ -564,7 +564,7 @@ ShellRoot {
                     Column {
                         width: 350
                         spacing: 6
-                    Text { text: "Wi-Fi: " + shell.status.wifi + "\nVPN: " + shell.status.vpn + "\nAudio: " + shell.status.volume + "\nBattery: " + shell.status.battery; color: "#c0caf5" }
+                    Text { text: "Wi-Fi: " + shell.status.wifi + "\nVPN: " + shell.status.vpn + "\nAudio: " + shell.status.volume + "\nBrightness: " + shell.status.brightness + "\nBattery: " + shell.status.battery; color: "#c0caf5" }
                     Row { spacing: 8
                         Pill { label: "Wi-Fi on"; onActivated: networkAction.exec(["nmcli", "radio", "wifi", "on"]) }
                         Pill { label: "Wi-Fi off"; onActivated: networkAction.exec(["nmcli", "radio", "wifi", "off"]) }
@@ -572,6 +572,10 @@ ShellRoot {
                     Row { spacing: 8
                         Pill { label: "Vol −"; onActivated: networkAction.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]) }
                         Pill { label: "Vol +"; onActivated: networkAction.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%+"]) }
+                    }
+                    Row { spacing: 8
+                        Pill { label: "Brightness −"; onActivated: networkAction.exec(["brightnessctl", "set", "5%-"]) }
+                        Pill { label: "Brightness +"; onActivated: networkAction.exec(["brightnessctl", "set", "5%+"]) }
                     }
                     Pill { label: shell.doNotDisturb ? "Do Not Disturb: on" : "Do Not Disturb: off"; onActivated: { shell.doNotDisturb = !shell.doNotDisturb; noticeSettings.setText(JSON.stringify({doNotDisturb: shell.doNotDisturb})); if (shell.doNotDisturb) shell.popupNotification = null } }
                     TextField { id: connectionSearch; width: 350; placeholderText: "Find saved connections" }
