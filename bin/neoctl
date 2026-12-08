@@ -221,10 +221,13 @@ def profile(name):
     if not source.is_file():
         raise FileNotFoundError(source)
     # Profile effects use Hyprland's live options; no privileged power changes.
-    effects = {"Beauty": (1, 1), "Balanced": (1, 0), "Performance": (0, 0)}
-    animations, blur = effects[name]
-    command("hyprctl", "eval", "hl.config({ animations = { enabled = %s }, decoration = { blur = { enabled = %s } } })" %
-            ("true" if animations else "false", "true" if blur else "false"))
+    effects = {"Beauty": (True, True, True, 16),
+               "Balanced": (True, False, True, 12),
+               "Performance": (False, False, False, 8)}
+    animations, blur, shadow, rounding = effects[name]
+    lua_bool = lambda value: "true" if value else "false"
+    command("hyprctl", "eval", "hl.config({ animations = { enabled = %s }, decoration = { rounding = %d, blur = { enabled = %s }, shadow = { enabled = %s } } })" %
+            (lua_bool(animations), rounding, lua_bool(blur), lua_bool(shadow)))
     CONFIG.joinpath("profile.json").write_bytes(source.read_bytes())
     emit({"profile": name})
 

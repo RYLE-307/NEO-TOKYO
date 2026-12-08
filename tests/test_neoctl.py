@@ -79,12 +79,20 @@ class NeoctlTests(unittest.TestCase):
 
     def test_profile_and_journal_are_local(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "CONFIG", pathlib.Path(temporary)), \
-             mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)), mock.patch.object(MODULE, "command"):
-            (pathlib.Path(temporary) / "profile-Performance.json").write_text('{"name":"Performance"}')
+             mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)), mock.patch.object(MODULE, "command") as command:
+            for name in ("Beauty", "Balanced", "Performance"):
+                (pathlib.Path(temporary) / f"profile-{name}.json").write_text(json.dumps({"name": name}))
             with redirect_stdout(io.StringIO()):
-                MODULE.profile("Performance")
+                for name in ("Beauty", "Balanced", "Performance"):
+                    MODULE.profile(name)
                 MODULE.journal("Sakura entry")
             self.assertEqual(MODULE.current_profile(), "Performance")
+            effects = [call.args[2] for call in command.call_args_list]
+            self.assertEqual(len(set(effects)), 3)
+            self.assertIn("rounding = 16", effects[0])
+            self.assertIn("blur = { enabled = true }", effects[0])
+            self.assertIn("blur = { enabled = false }", effects[1])
+            self.assertIn("animations = { enabled = false }", effects[2])
             self.assertEqual(json.loads((pathlib.Path(temporary) / "journal.jsonl").read_text())["text"], "Sakura entry")
             with self.assertRaises(ValueError):
                 MODULE.profile("../secrets")

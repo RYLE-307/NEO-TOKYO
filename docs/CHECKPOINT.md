@@ -30,7 +30,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 24 | Resource Manager | Load/RAM/disk/temperatures/top processes, sysfs GPU/VRAM and active network counters in `neoctl` and QML; profile-based refresh interval | Runtime metric accuracy, shell-specific usage, broader GPU drivers |
 | 25 | System Guardian | Disk space, failed units, pending updates, local config backup | Btrfs snapshots, update workflow, restore UI and recovery tests |
 | 26 | Dashboard | Date/workspace/window count; saved tasks with add, due date, search, toggle and remove in `neoctl` and QML; month grid marking due tasks | Runtime calendar/task interaction, reminders, export |
-| 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
+| 27 | Three profiles | Config JSON and distinct runtime animation, blur, shadow and corner settings; adaptive Resource Manager interval | Real-session behavior and GPU measurements; broader per-app effects |
 | 28 | Update/idempotency/rollback | Repeat dry-run, config backup, injected failure/config rollback test, two installer runs in disposable Arch CI | Full recovery after package/service failures and dedicated-disk repeat |
 | 29 | Smoke/integration/GPU | ShellCheck/shfmt/Lua/Python/QML CI; two installer runs in Arch container; nested smoke attempted and failed | Diagnose CI startup, graphical integration and physical GPU |
 | 30 | Release acceptance | No release claim | Complete and verify stages 01–29 |
@@ -62,5 +62,6 @@ Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, tempor
 
 - Personal Dashboard now has locally saved tasks, optional ISO due dates, search, completion toggle and removal. The CLI uses an atomic per-user state file with mode 0600. A unit test covers persistence, due-date rejection, toggle and invalid IDs. QML interaction still needs a graphical session.
 - A navigable month grid marks dates with open tasks. The QML parser checks syntax but the calendar layout and clicks have not been visually accepted.
+- Profile metadata and live commands now agree: Beauty uses blur and animations, Balanced keeps animations but disables blur, Performance disables both and shadows. Corner rounding also differs. Unit tests check the commands, but Hyprland runtime and GPU measurements remain open.
 - The resource and installer changes through `408c683` are pushed. The nested graphical smoke is non-gating because the disposable CI runner cannot provide the required compositor protocol/DRM backend; this is not runtime acceptance.
 - Local checks after the task change: eight Python bridge tests, Bash syntax, ShellCheck, shfmt and the config rollback fixture pass. The installer was not run on the working PC. Dedicated-disk, GPU and visual acceptance remain open.
