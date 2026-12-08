@@ -259,7 +259,7 @@ def guardian_restore(name):
         names = set()
         with tarfile.open(archive_path, "r:gz") as archive:
             members = archive.getmembers()
-            if len(members) > 20000 or sum(item.size for item in members) > 256 * 1024 * 1024:
+            if len(members) > 20000 or any(item.size < 0 for item in members) or sum(item.size for item in members) > 256 * 1024 * 1024:
                 raise ValueError("Backup exceeds restore limits")
             for item in members:
                 parts = pathlib.PurePosixPath(item.name).parts
