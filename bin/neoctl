@@ -106,11 +106,15 @@ def media():
     if shutil.which("playerctl"):
         try:
             data["status"] = command("playerctl", "status")
-            data["title"] = command("playerctl", "metadata", "title")
-            data["artist"] = command("playerctl", "metadata", "artist")
             data["available"] = True
         except RuntimeError:
             pass
+        if data["available"]:
+            for field in ("title", "artist"):
+                try:
+                    data[field] = command("playerctl", "metadata", field)
+                except RuntimeError:
+                    pass
     emit(data)
 
 

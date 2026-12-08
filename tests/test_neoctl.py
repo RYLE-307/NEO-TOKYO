@@ -27,6 +27,14 @@ class NeoctlTests(unittest.TestCase):
             command.assert_any_call("playerctl", "next")
             with self.assertRaises(ValueError):
                 MODULE.media_action("next; rm -rf ~")
+        def partial_metadata(*args):
+            if args == ("playerctl", "status"):
+                return "Paused"
+            raise RuntimeError("no metadata")
+        with mock.patch.object(MODULE.shutil, "which", return_value="/usr/bin/playerctl"), \
+             mock.patch.object(MODULE, "command", side_effect=partial_metadata), redirect_stdout(io.StringIO()) as output:
+            MODULE.media()
+            self.assertTrue(json.loads(output.getvalue())["available"])
 
     def test_tasks_are_persistent_and_due_date_is_validated(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)):
