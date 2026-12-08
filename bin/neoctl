@@ -101,6 +101,26 @@ def status():
     emit(data)
 
 
+def media():
+    data = {"available": False, "status": "", "title": "", "artist": ""}
+    if shutil.which("playerctl"):
+        try:
+            data["status"] = command("playerctl", "status")
+            data["title"] = command("playerctl", "metadata", "title")
+            data["artist"] = command("playerctl", "metadata", "artist")
+            data["available"] = True
+        except RuntimeError:
+            pass
+    emit(data)
+
+
+def media_action(action):
+    if action not in ("play-pause", "next", "previous"):
+        raise ValueError("Invalid media action")
+    command("playerctl", action)
+    emit({"done": True})
+
+
 def optional_int(path):
     try:
         return int(path.read_text().strip())
@@ -451,6 +471,10 @@ def main(argv):
         windows()
     elif len(argv) == 1 and argv[0] == "status":
         status()
+    elif len(argv) == 1 and argv[0] == "media":
+        media()
+    elif len(argv) == 2 and argv[0] == "media":
+        media_action(argv[1])
     elif len(argv) == 1 and argv[0] == "resources":
         resources()
     elif len(argv) == 1 and argv[0] == "guardian":

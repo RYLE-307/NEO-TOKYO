@@ -19,7 +19,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 13 | Three islands | Separate `PanelWindow`s | Runtime, responsive layout |
 | 14 | Dock/minimize | QML dock, `neoctl window`, persistent pins, saved auto-hide/reveal, window context menu | Runtime pin/launch, menu, minimize/restore and edge reveal interaction |
 | 15 | Gallery/radial | QML app list, category and pinned favorites filter, quick actions, search Enter/arrow/Escape navigation | Runtime; cursor placement and keyboard interaction |
-| 16 | Widgets/notifications | Journal, Bento metrics, notification history saved with Quickshell `FileView` | Runtime persistence check, calendar, tasks, media, editable placement |
+| 16 | Widgets/notifications | Journal, Bento metrics, notification history saved with Quickshell `FileView`; playerctl media status/actions; dashboard tasks/calendar | Runtime persistence and media interaction, editable placement |
 | 17 | Control center | Network/audio/power basics | Devices, Bluetooth, displays, DND, brightness |
 | 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
 | 19 | Hyprlock | `config/hypr/hyprlock.conf`, original PNG and working hypridle lock command | Runtime lock/unlock and multi-monitor test |
@@ -63,5 +63,6 @@ Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, tempor
 - Personal Dashboard now has locally saved tasks, optional ISO due dates, search, completion toggle and removal. The CLI uses an atomic per-user state file with mode 0600. A unit test covers persistence, due-date rejection, toggle and invalid IDs. QML interaction still needs a graphical session.
 - A navigable month grid marks dates with open tasks. The QML parser checks syntax but the calendar layout and clicks have not been visually accepted.
 - Profile metadata and live commands now agree: Beauty uses blur and animations, Balanced keeps animations but disables blur, Performance disables both and shadows. Corner rounding also differs. Unit tests check the commands, but Hyprland runtime and GPU measurements remain open.
+- The widget panel now displays active player metadata and offers previous, play/pause and next through argument-only `playerctl` calls. Backend behavior is unit tested; MPRIS and panel layout need a real session check.
 - The resource and installer changes through `408c683` are pushed. The nested graphical smoke is non-gating because the disposable CI runner cannot provide the required compositor protocol/DRM backend; this is not runtime acceptance.
 - Local checks after the task change: eight Python bridge tests, Bash syntax, ShellCheck, shfmt and the config rollback fixture pass. The installer was not run on the working PC. Dedicated-disk, GPU and visual acceptance remain open.

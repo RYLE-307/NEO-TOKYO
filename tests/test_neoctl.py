@@ -15,6 +15,19 @@ MODULE = importlib.machinery.SourceFileLoader(
 
 
 class NeoctlTests(unittest.TestCase):
+    def test_media_status_and_actions_use_playerctl_arguments(self):
+        outputs = {("playerctl", "status"): "Playing", ("playerctl", "metadata", "title"): "Track", ("playerctl", "metadata", "artist"): "Artist"}
+        with mock.patch.object(MODULE.shutil, "which", return_value="/usr/bin/playerctl"), \
+             mock.patch.object(MODULE, "command", side_effect=lambda *args: outputs.get(args, "")) as command:
+            output = io.StringIO()
+            with redirect_stdout(output):
+                MODULE.media()
+                MODULE.media_action("next")
+            self.assertEqual(json.loads(output.getvalue().splitlines()[0])["title"], "Track")
+            command.assert_any_call("playerctl", "next")
+            with self.assertRaises(ValueError):
+                MODULE.media_action("next; rm -rf ~")
+
     def test_tasks_are_persistent_and_due_date_is_validated(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)):
             output = io.StringIO()

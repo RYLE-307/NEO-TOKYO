@@ -14,6 +14,7 @@ ShellRoot {
     readonly property string neoctl: Quickshell.env("HOME") + "/.config/neo-tokyo/bin/neoctl"
     property var desktop: ({ workspace: 1, windows: [] })
     property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
+    property var mediaInfo: ({ available: false, status: "", title: "", artist: "" })
     property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced", gpu: {card: null, busyPercent: null, vramUsedMiB: null, vramTotalMiB: null}, network: [] })
     property var connections: []
     property var connectionHistory: []
@@ -47,6 +48,7 @@ ShellRoot {
         if (!taskQuery.running) taskQuery.exec([neoctl, "tasks"])
     }
     function refreshResources() { if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"]) }
+    function refreshMedia() { if (!mediaQuery.running) mediaQuery.exec([neoctl, "media"]) }
     function refreshGuardian() { if (!guardianQuery.running) guardianQuery.exec([neoctl, "guardian"]) }
     function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
     function toggleRadial() { radialOpen = !radialOpen; launcherOpen = false }
@@ -68,7 +70,7 @@ ShellRoot {
         else hideDock.stop()
     }
 
-    Process { id: action; onExited: { shell.refresh(); shell.refreshGuardian(); shell.refreshResources() } }
+    Process { id: action; onExited: { shell.refresh(); shell.refreshGuardian(); shell.refreshResources(); shell.refreshMedia() } }
     Process {
         id: windowQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.desktop = JSON.parse(text) } catch (e) { console.warn(e) } } }
@@ -76,6 +78,10 @@ ShellRoot {
     Process {
         id: statusQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.status = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: mediaQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.mediaInfo = JSON.parse(text) } catch (e) { console.warn(e) } } }
     }
     Process {
         id: resourceQuery
@@ -104,7 +110,8 @@ ShellRoot {
     Timer { interval: 2000; running: true; repeat: true; onTriggered: shell.refresh() }
     Timer { interval: shell.resources.profile === "Performance" ? 7000 : shell.resources.profile === "Beauty" ? 2000 : 4000; running: true; repeat: true; onTriggered: shell.refreshResources() }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: shell.refreshGuardian() }
-    Component.onCompleted: { refresh(); refreshResources(); refreshGuardian(); notificationFile.reload(); dockFile.reload() }
+    Timer { interval: 5000; running: true; repeat: true; onTriggered: shell.refreshMedia() }
+    Component.onCompleted: { refresh(); refreshResources(); refreshGuardian(); refreshMedia(); notificationFile.reload(); dockFile.reload() }
 
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
@@ -787,7 +794,7 @@ ShellRoot {
         anchors { bottom: true; right: true }
         margins { bottom: 90; right: 16 }
         implicitWidth: 360
-        implicitHeight: 350
+        implicitHeight: 430
         exclusiveZone: 0
         color: "transparent"
         WlrLayershell.namespace: "neo-tokyo:widgets"
@@ -804,6 +811,13 @@ ShellRoot {
                 Pill { label: "Save entry"; onActivated: { shell.run(["journal", journalText.text]); journalText.text = "" } }
                 Text { text: "NEO TOKYO BENTO"; color: "#7dcfff"; font.pixelSize: 16 }
                 Text { text: "Workspace " + shell.desktop.workspace + "   ·   " + shell.resources.memoryUsedMiB + " MiB used"; color: "#c0caf5" }
+                Text { text: "MEDIA"; color: "#7dcfff"; font.pixelSize: 16 }
+                Text { Layout.fillWidth: true; text: shell.mediaInfo.available ? (shell.mediaInfo.title || "Untitled") + (shell.mediaInfo.artist ? " · " + shell.mediaInfo.artist : "") : "No active player"; color: "#c0caf5"; elide: Text.ElideRight }
+                Row { spacing: 8; enabled: shell.mediaInfo.available
+                    Pill { label: "◀◀"; onActivated: shell.run(["media", "previous"]) }
+                    Pill { label: shell.mediaInfo.status === "Playing" ? "Pause" : "Play"; onActivated: shell.run(["media", "play-pause"]) }
+                    Pill { label: "▶▶"; onActivated: shell.run(["media", "next"]) }
+                }
                 Row { spacing: 8
                     Pill { label: shell.editMode ? "Done" : "Edit mode"; onActivated: shell.editMode = !shell.editMode }
                     Pill { label: "Close"; onActivated: shell.widgetsOpen = false }
