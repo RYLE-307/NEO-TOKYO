@@ -21,6 +21,8 @@ ShellRoot {
     property var guardianData: ({ failedSystemUnits: [], failedUserUnits: [], updates: [], backups: [], diskFreeGiB: 0 })
     property var dashboardTasks: []
     property string taskError: ""
+    property int calendarYear: new Date().getFullYear()
+    property int calendarMonth: new Date().getMonth()
     property var history: []
     property bool launcherOpen: false
     property bool radialOpen: false
@@ -49,6 +51,15 @@ ShellRoot {
     function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
     function toggleRadial() { radialOpen = !radialOpen; launcherOpen = false }
     function showPage(name) { page = name; controlsOpen = true }
+    function shiftCalendar(offset) {
+        const month = new Date(calendarYear, calendarMonth + offset, 1)
+        calendarYear = month.getFullYear()
+        calendarMonth = month.getMonth()
+    }
+    function calendarDay(index) {
+        const first = new Date(calendarYear, calendarMonth, 1)
+        return new Date(calendarYear, calendarMonth, index - (first.getDay() + 6) % 7 + 1)
+    }
     function toggleDockAutoHide() {
         autoHideDock = !autoHideDock
         dockRevealed = true
@@ -624,6 +635,28 @@ ShellRoot {
                         width: 350
                         spacing: 8
                         Text { text: Qt.formatDateTime(new Date(), "dddd, d MMMM yyyy") + "\nWorkspace " + shell.desktop.workspace + "  ·  " + shell.desktop.windows.length + " windows"; color: "#c0caf5" }
+                        Row { spacing: 12
+                            Pill { label: "‹"; onActivated: shell.shiftCalendar(-1) }
+                            Text { width: 240; horizontalAlignment: Text.AlignHCenter; text: Qt.formatDate(new Date(shell.calendarYear, shell.calendarMonth, 1), "MMMM yyyy"); color: "#c0caf5"; anchors.verticalCenter: parent.verticalCenter }
+                            Pill { label: "›"; onActivated: shell.shiftCalendar(1) }
+                        }
+                        Grid { columns: 7; spacing: 2
+                            Repeater { model: ["M", "T", "W", "T", "F", "S", "S"]
+                                Text { required property var modelData; width: 46; text: modelData; color: "#7dcfff"; horizontalAlignment: Text.AlignHCenter }
+                            }
+                            Repeater { model: 42
+                                Text {
+                                    required property int index
+                                    readonly property date dayDate: shell.calendarDay(index)
+                                    readonly property string dayKey: Qt.formatDate(dayDate, "yyyy-MM-dd")
+                                    readonly property bool hasTask: shell.dashboardTasks.some(task => task.due === dayKey && !task.done)
+                                    width: 46
+                                    text: dayDate.getDate() + (hasTask ? " •" : "")
+                                    color: dayDate.getMonth() === shell.calendarMonth ? (hasTask ? "#9ece6a" : "#c0caf5") : "#565f89"
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                            }
+                        }
                         Text { text: "TASKS / " + shell.dashboardTasks.filter(t => !t.done).length + " OPEN"; color: "#7dcfff" }
                         TextField { id: taskSearch; width: 340; placeholderText: "Search tasks" }
                         ListView {
