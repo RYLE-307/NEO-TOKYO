@@ -26,6 +26,8 @@ ShellRoot {
     property int calendarYear: new Date().getFullYear()
     property int calendarMonth: new Date().getMonth()
     property var history: []
+    property var popupNotification: null
+    property bool doNotDisturb: false
     property bool launcherOpen: false
     property bool radialOpen: false
     property bool controlsOpen: false
@@ -112,7 +114,7 @@ ShellRoot {
     Timer { interval: shell.resources.profile === "Performance" ? 7000 : shell.resources.profile === "Beauty" ? 2000 : 4000; running: true; repeat: true; onTriggered: shell.refreshResources() }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: shell.refreshGuardian() }
     Timer { interval: 5000; running: true; repeat: true; onTriggered: shell.refreshMedia() }
-    Component.onCompleted: { refresh(); refreshResources(); refreshGuardian(); refreshMedia(); notificationFile.reload(); dockFile.reload() }
+    Component.onCompleted: { refresh(); refreshResources(); refreshGuardian(); refreshMedia(); notificationFile.reload(); noticeSettings.reload(); dockFile.reload() }
 
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
@@ -138,6 +140,23 @@ ShellRoot {
                               app: notification.appName, at: new Date().toLocaleTimeString()}]
                             .concat(shell.history).slice(0, 100)
             notificationFile.setText(JSON.stringify(shell.history))
+            if (!shell.doNotDisturb) {
+                shell.popupNotification = shell.history[0]
+                notificationDismiss.restart()
+            }
+        }
+    }
+    Timer { id: notificationDismiss; interval: 5000; onTriggered: shell.popupNotification = null }
+    FileView {
+        id: noticeSettings
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/neo-tokyo/notification-settings.json"
+        onLoaded: {
+            try { shell.doNotDisturb = JSON.parse(noticeSettings.text()).doNotDisturb === true }
+            catch (e) { console.warn("Invalid notification settings:", e) }
+        }
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) noticeSettings.setText("{}")
+            else console.warn("Notification settings unavailable:", error)
         }
     }
     FileView {
@@ -554,6 +573,7 @@ ShellRoot {
                         Pill { label: "Vol −"; onActivated: networkAction.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]) }
                         Pill { label: "Vol +"; onActivated: networkAction.exec(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%+"]) }
                     }
+                    Pill { label: shell.doNotDisturb ? "Do Not Disturb: on" : "Do Not Disturb: off"; onActivated: { shell.doNotDisturb = !shell.doNotDisturb; noticeSettings.setText(JSON.stringify({doNotDisturb: shell.doNotDisturb})); if (shell.doNotDisturb) shell.popupNotification = null } }
                     TextField { id: connectionSearch; width: 350; placeholderText: "Find saved connections" }
                     ListView {
                         width: 350
@@ -731,6 +751,32 @@ ShellRoot {
             }
         }
         Process { id: networkAction; onExited: shell.refresh() }
+    }
+
+    PanelWindow {
+        visible: shell.popupNotification !== null
+        anchors { top: true; right: true }
+        margins { top: 76; right: shell.controlsOpen ? 430 : 16 }
+        implicitWidth: 350
+        implicitHeight: 116
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.namespace: "neo-tokyo:notification-popup"
+        Rectangle {
+            anchors.fill: parent
+            radius: 16
+            color: "#f01a1b26"
+            border.color: "#7aa2f7"
+            Column {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 5
+                Text { text: shell.popupNotification ? shell.popupNotification.app : ""; color: "#7dcfff" }
+                Text { width: 326; text: shell.popupNotification ? shell.popupNotification.summary : ""; color: "#c0caf5"; elide: Text.ElideRight }
+                Text { width: 326; text: shell.popupNotification ? shell.popupNotification.body : ""; color: "#c0caf5"; elide: Text.ElideRight }
+            }
+            MouseArea { anchors.fill: parent; onClicked: shell.popupNotification = null }
+        }
     }
 
     PanelWindow {

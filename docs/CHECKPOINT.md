@@ -19,8 +19,8 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 13 | Three islands | Separate `PanelWindow`s | Runtime, responsive layout |
 | 14 | Dock/minimize | QML dock, `neoctl window`, persistent pins, saved auto-hide/reveal, window context menu | Runtime pin/launch, menu, minimize/restore and edge reveal interaction |
 | 15 | Gallery/radial | QML app list, category and pinned favorites filter, quick actions, search Enter/arrow/Escape navigation | Runtime; cursor placement and keyboard interaction |
-| 16 | Widgets/notifications | Journal, Bento metrics, notification history saved with Quickshell `FileView`; playerctl media status/actions; dashboard tasks/calendar | Runtime persistence and media interaction, editable placement |
-| 17 | Control center | Network/audio/power basics | Devices, Bluetooth, displays, DND, brightness |
+| 16 | Widgets/notifications | Journal, Bento metrics, saved notification history, timed popup, playerctl media status/actions, dashboard tasks/calendar | Runtime notification/media interaction, editable placement |
+| 17 | Control center | Network/audio/power basics and saved Do Not Disturb toggle | Devices, Bluetooth, displays, brightness and runtime control check |
 | 18 | Wallpaper/app themes | Original SVG | GTK/Qt, Firefox, Dolphin, icons, cursor, fonts, sound |
 | 19 | Hyprlock | `config/hypr/hyprlock.conf`, original PNG and working hypridle lock command | Runtime lock/unlock and multi-monitor test |
 | 20 | SDDM | None | Tokyo Arrival opt-in and test |
@@ -65,5 +65,6 @@ Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, tempor
 - Profile metadata and live commands now agree: Beauty uses blur and animations, Balanced keeps animations but disables blur, Performance disables both and shadows. Corner rounding also differs. Unit tests check the commands, but Hyprland runtime and GPU measurements remain open.
 - The widget panel now displays active player metadata and offers previous, play/pause and next through argument-only `playerctl` calls. Backend behavior is unit tested; MPRIS and panel layout need a real session check.
 - System Guardian can restore one of its named desktop config archives. The backend rejects traversal, links and oversized archives, stages extraction, saves current configs before replacement and rolls back a failed replace. A temporary-fixture test covers successful restore, injected failure and a malicious path. The QML restore action requires two clicks; its real-session behavior remains unverified.
+- Notifications now appear briefly on screen, with a saved Do Not Disturb toggle in the control center. History still records notifications while DND is on. Popup placement and persistence must be checked in a running Quickshell session.
 - The resource and installer changes through `408c683` are pushed. [Repeat disposable Arch run](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/48022801095) passed its overall workflow: install/reinstall and file verification succeeded, while its nested graphical step printed a failure. The smoke is deliberately non-gating because the runner cannot provide the required compositor protocol/DRM backend; a green workflow is not graphical acceptance.
 - Local checks after the task change: eight Python bridge tests, Bash syntax, ShellCheck, shfmt and the config rollback fixture pass. The installer was not run on the working PC. Dedicated-disk, GPU and visual acceptance remain open.
