@@ -15,6 +15,23 @@ MODULE = importlib.machinery.SourceFileLoader(
 
 
 class NeoctlTests(unittest.TestCase):
+    def test_gpu_and_network_metrics_report_real_sysfs_values(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            device = root / "drm/card0/device"
+            device.mkdir(parents=True)
+            (device / "gpu_busy_percent").write_text("43")
+            (device / "mem_info_vram_used").write_text(str(512 * 1024 ** 2))
+            (device / "mem_info_vram_total").write_text(str(2048 * 1024 ** 2))
+            self.assertEqual(MODULE.gpu_metrics(root / "drm")["vramUsedMiB"], 512)
+            self.assertEqual(MODULE.gpu_metrics(root / "drm")["busyPercent"], 43)
+            interface = root / "net/eth0"
+            (interface / "statistics").mkdir(parents=True)
+            (interface / "operstate").write_text("up")
+            (interface / "statistics/rx_bytes").write_text(str(10 * 1024 ** 2))
+            (interface / "statistics/tx_bytes").write_text(str(3 * 1024 ** 2))
+            self.assertEqual(MODULE.network_metrics(root / "net"), [{"name": "eth0", "rxMiB": 10.0, "txMiB": 3.0}])
+
     def test_pins_persist_and_reject_invalid_entries(self):
         with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)):
             self.assertIn("firefox", MODULE.pins())

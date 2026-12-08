@@ -14,7 +14,7 @@ ShellRoot {
     readonly property string neoctl: Quickshell.env("HOME") + "/.config/neo-tokyo/bin/neoctl"
     property var desktop: ({ workspace: 1, windows: [] })
     property var status: ({ wifi: "—", vpn: "—", volume: "—", battery: "—" })
-    property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced" })
+    property var resources: ({ load: [0, 0, 0], memoryUsedMiB: 0, memoryTotalMiB: 0, diskFreeGiB: 0, temperaturesC: [], topProcesses: [], profile: "Balanced", gpu: {card: null, busyPercent: null, vramUsedMiB: null, vramTotalMiB: null}, network: [] })
     property var connections: []
     property var connectionHistory: []
     property var pins: []
@@ -37,11 +37,11 @@ ShellRoot {
     function refresh() {
         if (!windowQuery.running) windowQuery.exec([neoctl, "windows"])
         if (!statusQuery.running) statusQuery.exec([neoctl, "status"])
-        if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"])
         if (!connectionQuery.running) connectionQuery.exec([neoctl, "connections"])
         if (!connectionHistoryQuery.running) connectionHistoryQuery.exec([neoctl, "connection-history"])
         if (!pinQuery.running) pinQuery.exec([neoctl, "pins"])
     }
+    function refreshResources() { if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"]) }
     function refreshGuardian() { if (!guardianQuery.running) guardianQuery.exec([neoctl, "guardian"]) }
     function toggleLauncher() { launcherOpen = !launcherOpen; radialOpen = false }
     function toggleRadial() { radialOpen = !radialOpen; launcherOpen = false }
@@ -54,7 +54,7 @@ ShellRoot {
         else hideDock.stop()
     }
 
-    Process { id: action; onExited: { shell.refresh(); shell.refreshGuardian() } }
+    Process { id: action; onExited: { shell.refresh(); shell.refreshGuardian(); shell.refreshResources() } }
     Process {
         id: windowQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.desktop = JSON.parse(text) } catch (e) { console.warn(e) } } }
@@ -84,8 +84,9 @@ ShellRoot {
         stdout: StdioCollector { onStreamFinished: { try { shell.guardianData = JSON.parse(text) } catch (e) { console.warn(e) } } }
     }
     Timer { interval: 2000; running: true; repeat: true; onTriggered: shell.refresh() }
+    Timer { interval: shell.resources.profile === "Performance" ? 7000 : shell.resources.profile === "Beauty" ? 2000 : 4000; running: true; repeat: true; onTriggered: shell.refreshResources() }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: shell.refreshGuardian() }
-    Component.onCompleted: { refresh(); refreshGuardian(); notificationFile.reload(); dockFile.reload() }
+    Component.onCompleted: { refresh(); refreshResources(); refreshGuardian(); notificationFile.reload(); dockFile.reload() }
 
     PanelWindow {
         anchors { top: true; bottom: true; left: true; right: true }
@@ -578,14 +579,25 @@ ShellRoot {
                         Pill { required property var modelData; label: modelData; onActivated: shell.run(["profile", modelData]) }
                     }
                 }
-                Column {
+                ScrollView {
                     visible: shell.page === "Resource Manager"
-                    spacing: 8
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    Column {
+                        width: 350
+                        spacing: 8
                     Text { text: "Load: " + shell.resources.load.join(" / ") + "\nMemory: " + shell.resources.memoryUsedMiB + " / " + shell.resources.memoryTotalMiB + " MiB"; color: "#c0caf5" }
                     Text { text: "Disk free: " + shell.resources.diskFreeGiB + " GiB\nTemperature: " + (shell.resources.temperaturesC.length ? shell.resources.temperaturesC.join(" / ") + " °C" : "unavailable"); color: "#c0caf5" }
                     Text { text: "Profile: " + shell.resources.profile; color: "#9ece6a" }
+                    Text { text: "GPU: " + (shell.resources.gpu.card || "unavailable") + " · " + (shell.resources.gpu.busyPercent === null ? "usage unavailable" : shell.resources.gpu.busyPercent + "% busy"); color: "#c0caf5" }
+                    Text { text: "VRAM: " + (shell.resources.gpu.vramUsedMiB === null ? "unavailable" : shell.resources.gpu.vramUsedMiB + " / " + shell.resources.gpu.vramTotalMiB + " MiB"); color: "#c0caf5" }
+                    Repeater { model: shell.resources.network
+                        Text { required property var modelData; text: modelData.name + " received " + modelData.rxMiB + " MiB · sent " + modelData.txMiB + " MiB"; color: "#c0caf5" }
+                    }
                     Repeater { model: shell.resources.topProcesses
                         Text { required property var modelData; text: modelData.name + "  CPU " + modelData.cpu + "%  RAM " + modelData.memory + "%"; color: "#c0caf5" }
+                    }
                     }
                 }
                 Column {

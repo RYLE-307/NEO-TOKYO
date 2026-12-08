@@ -101,6 +101,47 @@ def status():
     emit(data)
 
 
+def optional_int(path):
+    try:
+        return int(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def gpu_metrics(drm_root=pathlib.Path("/sys/class/drm")):
+    for card in sorted(drm_root.glob("card[0-9]*")):
+        device = card / "device"
+        if not device.exists():
+            continue
+        busy = optional_int(device / "gpu_busy_percent")
+        if busy is None:
+            busy = optional_int(device / "gt_busy_percent")
+        used = optional_int(device / "mem_info_vram_used")
+        total = optional_int(device / "mem_info_vram_total")
+        return {"card": card.name, "busyPercent": busy,
+                "vramUsedMiB": used // (1024 ** 2) if used is not None else None,
+                "vramTotalMiB": total // (1024 ** 2) if total is not None else None}
+    return {"card": None, "busyPercent": None, "vramUsedMiB": None, "vramTotalMiB": None}
+
+
+def network_metrics(net_root=pathlib.Path("/sys/class/net")):
+    interfaces = []
+    for interface in sorted(net_root.iterdir()) if net_root.exists() else []:
+        if interface.name == "lo":
+            continue
+        try:
+            if (interface / "operstate").read_text().strip() != "up":
+                continue
+        except OSError:
+            continue
+        rx = optional_int(interface / "statistics/rx_bytes")
+        tx = optional_int(interface / "statistics/tx_bytes")
+        if rx is not None and tx is not None:
+            interfaces.append({"name": interface.name, "rxMiB": round(rx / (1024 ** 2), 1),
+                               "txMiB": round(tx / (1024 ** 2), 1)})
+    return interfaces
+
+
 def resources():
     load = os.getloadavg()
     memory = {}
@@ -130,7 +171,8 @@ def resources():
             pass
     emit({"load": [round(x, 2) for x in load], "memoryUsedMiB": used // 1024,
           "memoryTotalMiB": total // 1024, "diskFreeGiB": round(disk.free / (1024 ** 3), 1),
-          "temperaturesC": temperatures, "topProcesses": processes, "profile": current_profile()})
+          "temperaturesC": temperatures, "topProcesses": processes, "profile": current_profile(),
+          "gpu": gpu_metrics(), "network": network_metrics()})
 
 
 def guardian():

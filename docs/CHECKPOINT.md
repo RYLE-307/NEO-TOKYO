@@ -27,7 +27,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 | 21 | GRUB/Plymouth | None | Tokyo Journey guarded opt-in and recovery |
 | 22 | Connection Hub | Local SSH/RDP/SFTP/VPN/WinBox records, VPN up/down commands, private target-free recent history and QML list | Runtime, installed WinBox availability, supported NodeDesk bridge |
 | 23 | Theme Studio | Profile effects | Preview, import/export, app adapters, undo |
-| 24 | Resource Manager | Load/RAM/disk/temperatures/top processes in `neoctl` and QML | GPU/network metrics, shell-specific usage, adaptive updates |
+| 24 | Resource Manager | Load/RAM/disk/temperatures/top processes, sysfs GPU/VRAM and active network counters in `neoctl` and QML; profile-based refresh interval | Runtime metric accuracy, shell-specific usage, broader GPU drivers |
 | 25 | System Guardian | Disk space, failed units, pending updates, local config backup | Btrfs snapshots, update workflow, restore UI and recovery tests |
 | 26 | Dashboard | Date/workspace/window count | Calendar, tasks, reminders, search, export |
 | 27 | Three profiles | Config JSON, runtime blur/animation | Distinct full modes and GPU measurements |
@@ -53,6 +53,7 @@ This matrix is implementation evidence, not design approval. The installer compl
 - Notification history now writes up to 100 entries to the existing per-user state directory and reloads them after shell restart; the UI can clear it. QML formatting CI has not yet shown runtime persistence.
 - Dock now has a saved auto-hide toggle, bottom-edge reveal region, and a window menu for focus, minimize/restore, close, and app pinning. Input, menu placement, and timing need a graphical session check.
 - [Nested graphical smoke #2](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47709180997) passed package installation and file verification but failed at `CBackend::create()`. [Diagnostic rerun #3](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47710357787) confirmed Weston Pixman started and Hyprland could not create a backend. The test now tries Weston GL with software Mesa and includes compositor/crash logs in annotations. No Quickshell runtime conclusion is possible until Hyprland starts.
+- Resource Manager now reports available DRM sysfs GPU usage/VRAM and active interface cumulative traffic with nulls when unavailable. It refreshes resources every 2/4/7 seconds for Beauty/Balanced/Performance. Synthetic sysfs unit tests pass; physical GPU accuracy is pending.
 - Available local Arch environment is an existing WSL distro without Hyprland or Quickshell. The installer was **not** run on the working PC. The disposable Arch CI job installed packages/configs twice and verified the files, Hyprland, and Quickshell. No graphical login, dedicated-disk install, or physical GPU evidence was obtained.
 
 Checks run locally for this continuation: Bash syntax, ShellCheck, shfmt, temporary config transaction test, six Python bridge unit tests. [Disposable Arch CI run](https://github.com/RYLE-307/NEO-TOKYO/actions/runs/47707691673) completed the install and repeat steps; regular CI covers non-root Arch dry-run and QML formatting. Neither CI job starts a graphical shell. Stage 30 remains open.
