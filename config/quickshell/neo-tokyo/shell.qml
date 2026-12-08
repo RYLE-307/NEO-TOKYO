@@ -19,6 +19,8 @@ ShellRoot {
     property var connectionHistory: []
     property var pins: []
     property var guardianData: ({ failedSystemUnits: [], failedUserUnits: [], updates: [], backups: [], diskFreeGiB: 0 })
+    property var dashboardTasks: []
+    property string taskError: ""
     property var history: []
     property bool launcherOpen: false
     property bool radialOpen: false
@@ -40,6 +42,7 @@ ShellRoot {
         if (!connectionQuery.running) connectionQuery.exec([neoctl, "connections"])
         if (!connectionHistoryQuery.running) connectionHistoryQuery.exec([neoctl, "connection-history"])
         if (!pinQuery.running) pinQuery.exec([neoctl, "pins"])
+        if (!taskQuery.running) taskQuery.exec([neoctl, "tasks"])
     }
     function refreshResources() { if (!resourceQuery.running) resourceQuery.exec([neoctl, "resources"]) }
     function refreshGuardian() { if (!guardianQuery.running) guardianQuery.exec([neoctl, "guardian"]) }
@@ -78,6 +81,10 @@ ShellRoot {
     Process {
         id: pinQuery
         stdout: StdioCollector { onStreamFinished: { try { shell.pins = JSON.parse(text) } catch (e) { console.warn(e) } } }
+    }
+    Process {
+        id: taskQuery
+        stdout: StdioCollector { onStreamFinished: { try { shell.dashboardTasks = JSON.parse(text) } catch (e) { console.warn(e) } } }
     }
     Process {
         id: guardianQuery
@@ -608,11 +615,50 @@ ShellRoot {
                     Pill { label: "Lock session"; onActivated: networkAction.exec(["loginctl", "lock-session"]) }
                     Pill { label: "Open system monitor"; onActivated: DesktopEntries.heuristicLookup("org.kde.plasma-systemmonitor")?.execute() }
                 }
-                Column {
+                ScrollView {
                     visible: shell.page === "Personal Dashboard"
-                    spacing: 8
-                    Text { text: Qt.formatDateTime(new Date(), "dddd, d MMMM yyyy") + "\nWorkspace " + shell.desktop.workspace + "  ·  " + shell.desktop.windows.length + " windows"; color: "#c0caf5" }
-                    Pill { label: "Open Sakura Journal"; onActivated: shell.widgetsOpen = true }
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    Column {
+                        width: 350
+                        spacing: 8
+                        Text { text: Qt.formatDateTime(new Date(), "dddd, d MMMM yyyy") + "\nWorkspace " + shell.desktop.workspace + "  ·  " + shell.desktop.windows.length + " windows"; color: "#c0caf5" }
+                        Text { text: "TASKS / " + shell.dashboardTasks.filter(t => !t.done).length + " OPEN"; color: "#7dcfff" }
+                        TextField { id: taskSearch; width: 340; placeholderText: "Search tasks" }
+                        ListView {
+                            width: 340
+                            height: 190
+                            clip: true
+                            model: shell.dashboardTasks.filter(t => t.title.toLowerCase().includes(taskSearch.text.toLowerCase()))
+                            delegate: Row {
+                                id: taskRow
+                                required property var modelData
+                                spacing: 4
+                                Pill { label: taskRow.modelData.done ? "↺" : "✓"; onActivated: shell.run(["task", "toggle", taskRow.modelData.id]) }
+                                Text { width: 225; text: taskRow.modelData.title + (taskRow.modelData.due ? " · " + taskRow.modelData.due : ""); color: taskRow.modelData.done ? "#565f89" : "#c0caf5"; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
+                                Pill { label: "×"; onActivated: shell.run(["task", "remove", taskRow.modelData.id]) }
+                            }
+                        }
+                        TextField { id: taskTitle; width: 340; placeholderText: "New task" }
+                        Row { spacing: 5
+                            TextField { id: taskDue; width: 150; placeholderText: "YYYY-MM-DD (optional)" }
+                            Pill { label: "Add task"; onActivated: {
+                                const due = taskDue.text.trim()
+                                const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(due)
+                                const parsed = parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])) : null
+                                if (!taskTitle.text.trim()) shell.taskError = "Enter a task title"
+                                else if (due && (!parts || parsed.getFullYear() !== Number(parts[1]) || parsed.getMonth() + 1 !== Number(parts[2]) || parsed.getDate() !== Number(parts[3]))) shell.taskError = "Use a valid YYYY-MM-DD date"
+                                else {
+                                    shell.taskError = ""
+                                    shell.run(["task-add", taskTitle.text, due || "-"])
+                                    taskTitle.text = ""; taskDue.text = ""
+                                }
+                            } }
+                        }
+                        Text { visible: shell.taskError.length > 0; text: shell.taskError; color: "#f7768e" }
+                        Pill { label: "Open Sakura Journal"; onActivated: shell.widgetsOpen = true }
+                    }
                 }
                 Column {
                     visible: shell.page === "Power"

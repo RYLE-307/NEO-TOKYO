@@ -15,6 +15,21 @@ MODULE = importlib.machinery.SourceFileLoader(
 
 
 class NeoctlTests(unittest.TestCase):
+    def test_tasks_are_persistent_and_due_date_is_validated(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary)):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                MODULE.task_add("Review desktop", "2026-12-09")
+            item = json.loads(output.getvalue())
+            self.assertEqual(MODULE.tasks()[0]["due"], "2026-12-09")
+            with redirect_stdout(io.StringIO()):
+                MODULE.task_action("toggle", item["id"])
+            self.assertTrue(MODULE.tasks()[0]["done"])
+            self.assertEqual((pathlib.Path(temporary) / "tasks.json").stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(ValueError):
+                MODULE.task_add("Bad", "2026-02-31")
+            with self.assertRaises(ValueError):
+                MODULE.task_action("remove", "../../other")
     def test_gpu_and_network_metrics_report_real_sysfs_values(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = pathlib.Path(temporary)

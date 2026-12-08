@@ -241,6 +241,59 @@ def journal(text):
     emit({"saved": True})
 
 
+def tasks():
+    try:
+        value = json.loads((STATE / "tasks.json").read_text(encoding="utf-8"))
+        return value if isinstance(value, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def save_tasks(items):
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = STATE / "tasks.json"
+    temporary = path.with_suffix(".tmp")
+    descriptor = os.open(temporary, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        json.dump(items, output, ensure_ascii=False, indent=2)
+    os.replace(temporary, path)
+
+
+def task_add(title, due):
+    title = title.strip()
+    if not 1 <= len(title) <= 200:
+        raise ValueError("Task title must contain 1–200 characters")
+    if due != "-":
+        from datetime import date
+        try:
+            due = date.fromisoformat(due).isoformat()
+        except ValueError as error:
+            raise ValueError("Due date must be YYYY-MM-DD or -") from error
+    items = tasks()
+    item = {"id": uuid.uuid4().hex, "title": title, "due": "" if due == "-" else due,
+            "done": False, "created": datetime.now().astimezone().isoformat()}
+    items.append(item)
+    save_tasks(items)
+    emit(item)
+
+
+def task_action(action, identifier):
+    if not re.fullmatch(r"[0-9a-f]{32}", identifier):
+        raise ValueError("Invalid task ID")
+    items = tasks()
+    item = next((entry for entry in items if entry.get("id") == identifier), None)
+    if item is None:
+        raise ValueError("Task not found")
+    if action == "toggle":
+        item["done"] = not item["done"]
+    elif action == "remove":
+        items.remove(item)
+    else:
+        raise ValueError("Unknown task action")
+    save_tasks(items)
+    emit({"done": True})
+
+
 def record_toggle():
     pid_file = STATE / "recording.pid"
     if pid_file.exists():
@@ -429,8 +482,14 @@ def main(argv):
         connection_action(argv[1], argv[2])
     elif len(argv) == 2 and argv[0] == "journal":
         journal(argv[1])
+    elif len(argv) == 1 and argv[0] == "tasks":
+        emit(tasks())
+    elif len(argv) == 3 and argv[0] == "task-add":
+        task_add(argv[1], argv[2])
+    elif len(argv) == 3 and argv[0] == "task":
+        task_action(argv[1], argv[2])
     else:
-        raise ValueError("Usage: neoctl windows|status|resources|window ACTION ADDRESS|profile NAME|journal TEXT")
+        raise ValueError("Usage: neoctl windows|status|resources|window ACTION ADDRESS|profile NAME|journal TEXT|tasks|task-add TITLE DATE|-|task toggle|remove ID")
 
 
 if __name__ == "__main__":
