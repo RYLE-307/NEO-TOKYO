@@ -13,7 +13,7 @@ report_error() {
   trap - ERR
   printf '::error::%s\n' "$1"
   local file details
-  for file in "$weston_log" "$hypr_log"; do
+  for file in "$weston_log" "$hypr_log" "$runtime"/hypr/*/hyprland.log "$HOME"/.cache/hyprland/hyprlandCrashReport*.txt; do
     if [[ -s $file ]]; then
       details=$(tail -n 35 "$file" | tr '\r\n' '  ' | cut -c 1-3500)
       printf '::error::%s: %s\n' "$(basename "$file")" "$details"
@@ -21,7 +21,7 @@ report_error() {
   done
 }
 trap 'report_error "Smoke command failed at line $LINENO"' ERR
-weston --backend=headless-backend.so --renderer=pixman --socket="$WAYLAND_DISPLAY" >"$weston_log" 2>&1 &
+weston --backend=headless-backend.so --renderer=gl --socket="$WAYLAND_DISPLAY" >"$weston_log" 2>&1 &
 weston_pid=$!
 hypr_pid=
 # Invoked by the EXIT trap.
