@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+import tempfile
 import uuid
 from datetime import datetime
 from urllib.parse import quote
@@ -19,6 +20,8 @@ ADDRESS = re.compile(r"^0x[0-9a-fA-F]+$")
 PROFILES = {"Beauty", "Balanced", "Performance"}
 CONNECTION_TYPES = {"ssh", "rdp", "sftp", "winbox", "vpn"}
 DEFAULT_PINS = ["kitty", "org.kde.dolphin", "firefox"]
+GUARDIAN_CONFIGS = ("hypr", "quickshell", "kitty", "neo-tokyo")
+GUARDIAN_ARCHIVE = re.compile(r"^[0-9]{8}T[0-9]{6}-[0-9a-f]{8}\.tar\.gz$")
 DESKTOP_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
 
 
@@ -216,9 +219,9 @@ def guardian():
     emit(data)
 
 
-def guardian_backup():
+def create_guardian_backup():
     root = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config"))
-    sources = [root / name for name in ("hypr", "quickshell", "kitty", "neo-tokyo") if (root / name).exists()]
+    sources = [root / name for name in GUARDIAN_CONFIGS if (root / name).exists()]
     if not sources:
         raise ValueError("No desktop configs to back up")
     backup_dir = STATE / "guardian-backups"
@@ -228,7 +231,64 @@ def guardian_backup():
     with os.fdopen(descriptor, "wb") as output, tarfile.open(fileobj=output, mode="w:gz") as archive:
         for source in sources:
             archive.add(source, arcname=source.name, recursive=True)
-    emit({"backup": str(target)})
+    return target
+
+
+def guardian_backup():
+    emit({"backup": str(create_guardian_backup())})
+
+
+def guardian_restore(name):
+    if not GUARDIAN_ARCHIVE.fullmatch(name):
+        raise ValueError("Invalid backup name")
+    archive_path = STATE / "guardian-backups" / name
+    root = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config"))
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="neo-restore-", dir=root) as temporary:
+        stage = pathlib.Path(temporary) / "stage"
+        safety = pathlib.Path(temporary) / "previous"
+        stage.mkdir()
+        safety.mkdir()
+        names = set()
+        with tarfile.open(archive_path, "r:gz") as archive:
+            members = archive.getmembers()
+            if len(members) > 20000 or sum(item.size for item in members) > 256 * 1024 * 1024:
+                raise ValueError("Backup exceeds restore limits")
+            for item in members:
+                parts = pathlib.PurePosixPath(item.name).parts
+                if not parts or parts[0] not in GUARDIAN_CONFIGS or any(part in (".", "..") for part in parts):
+                    raise ValueError("Unsafe backup path")
+                if not (item.isfile() or item.isdir()):
+                    raise ValueError("Backup contains unsupported link or device")
+                if len(parts) == 1 and not item.isdir():
+                    raise ValueError("Backup root must be a directory")
+                names.add(parts[0])
+                target = stage.joinpath(*parts)
+                if item.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.extractfile(item) as source, target.open("xb") as output:
+                        shutil.copyfileobj(source, output)
+                    target.chmod(item.mode & 0o777)
+        before = create_guardian_backup() if any((root / name).exists() or (root / name).is_symlink() for name in names) else None
+        moved = []
+        try:
+            for name in sorted(names):
+                current = root / name
+                if current.exists() or current.is_symlink():
+                    os.replace(current, safety / name)
+                moved.append(name)
+                os.replace(stage / name, current)
+        except OSError:
+            for name in reversed(moved):
+                current = root / name
+                if current.exists() or current.is_symlink():
+                    os.replace(current, stage / name)
+                if (safety / name).exists() or (safety / name).is_symlink():
+                    os.replace(safety / name, current)
+            raise
+    emit({"restored": sorted(names), "before": str(before) if before else None})
 
 
 def current_profile():
@@ -485,6 +545,8 @@ def main(argv):
         guardian()
     elif len(argv) == 1 and argv[0] == "guardian-backup":
         guardian_backup()
+    elif len(argv) == 2 and argv[0] == "guardian-restore":
+        guardian_restore(argv[1])
     elif len(argv) == 3 and argv[0] == "window":
         window_action(argv[1], argv[2])
     elif len(argv) == 1 and argv[0] == "minimize-focused":

@@ -165,6 +165,42 @@ class NeoctlTests(unittest.TestCase):
                 self.assertNotIn("unrelated/secret", archive.getnames())
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
+    def test_guardian_restore_validates_archive_and_recovers_failed_replace(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(MODULE, "STATE", pathlib.Path(temporary) / "state"), \
+             mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(pathlib.Path(temporary) / "config")}):
+            config = pathlib.Path(temporary) / "config"
+            (config / "hypr").mkdir(parents=True)
+            setting = config / "hypr" / "hyprland.lua"
+            setting.write_text("original")
+            with redirect_stdout(io.StringIO()) as output:
+                MODULE.guardian_backup()
+            archive = pathlib.Path(json.loads(output.getvalue())["backup"])
+            setting.write_text("changed")
+            real_replace = os.replace
+            def fail_stage(source, target):
+                if pathlib.Path(source).parent.name == "stage":
+                    raise OSError("injected restore failure")
+                return real_replace(source, target)
+            with mock.patch.object(MODULE.os, "replace", side_effect=fail_stage), self.assertRaises(OSError):
+                MODULE.guardian_restore(archive.name)
+            self.assertEqual(setting.read_text(), "changed")
+            with redirect_stdout(io.StringIO()) as restored_output:
+                MODULE.guardian_restore(archive.name)
+            self.assertEqual(setting.read_text(), "original")
+            before = json.loads(restored_output.getvalue())["before"]
+            with tarfile.open(before) as saved_current:
+                self.assertEqual(saved_current.extractfile("hypr/hyprland.lua").read(), b"changed")
+            with self.assertRaises(ValueError):
+                MODULE.guardian_restore("../../secret.tar.gz")
+            malicious = archive.with_name("20261208T120000-deadbeef.tar.gz")
+            with tarfile.open(malicious, "w:gz") as payload:
+                info = tarfile.TarInfo("hypr/../../escape")
+                data = b"unsafe"
+                info.size = len(data)
+                payload.addfile(info, io.BytesIO(data))
+            with self.assertRaises(ValueError):
+                MODULE.guardian_restore(malicious.name)
+
 
 if __name__ == "__main__":
     unittest.main()

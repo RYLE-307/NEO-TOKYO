@@ -20,6 +20,7 @@ ShellRoot {
     property var connectionHistory: []
     property var pins: []
     property var guardianData: ({ failedSystemUnits: [], failedUserUnits: [], updates: [], backups: [], diskFreeGiB: 0 })
+    property string restoreCandidate: ""
     property var dashboardTasks: []
     property string taskError: ""
     property int calendarYear: new Date().getFullYear()
@@ -625,13 +626,29 @@ ShellRoot {
                     }
                     }
                 }
-                Column {
+                ScrollView {
                     visible: shell.page === "System Guardian"
-                    spacing: 8
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    Column { width: 350; spacing: 8
                     Text { text: "Disk free: " + shell.guardianData.diskFreeGiB + " GiB\nAvailable updates: " + shell.guardianData.updates.length + "\nFailed system units: " + shell.guardianData.failedSystemUnits.length + "\nFailed user units: " + shell.guardianData.failedUserUnits.length + "\nLocal backups: " + shell.guardianData.backups.length; color: "#c0caf5" }
                     Pill { label: "Back up desktop configs"; onActivated: shell.run(["guardian-backup"]) }
+                    Text { text: "Restore replaces desktop configs. A copy of the current configs is saved first."; width: 340; wrapMode: Text.Wrap; color: "#c0caf5" }
+                    ComboBox { id: guardianBackup; width: 340; model: shell.guardianData.backups; onCurrentTextChanged: shell.restoreCandidate = "" }
+                    Pill {
+                        visible: guardianBackup.currentText.length > 0
+                        label: shell.restoreCandidate === guardianBackup.currentText ? "Confirm restore" : "Choose backup to restore"
+                        onActivated: {
+                            if (shell.restoreCandidate === guardianBackup.currentText) {
+                                shell.run(["guardian-restore", shell.restoreCandidate])
+                                shell.restoreCandidate = ""
+                            } else shell.restoreCandidate = guardianBackup.currentText
+                        }
+                    }
                     Pill { label: "Lock session"; onActivated: networkAction.exec(["loginctl", "lock-session"]) }
                     Pill { label: "Open system monitor"; onActivated: DesktopEntries.heuristicLookup("org.kde.plasma-systemmonitor")?.execute() }
+                    }
                 }
                 ScrollView {
                     visible: shell.page === "Personal Dashboard"
